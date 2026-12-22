@@ -17,7 +17,7 @@ runs:
   using: composite
   steps:
     - name: Install Nix
-      uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+      uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
     # Cache the Nix store via the standard GitHub Actions cache (actions/cache
     # under the hood). Unlike the retired magic-nix-cache, this does not
     # reverse-engineer GitHub's cache API, so it is not subject to the 418/429
