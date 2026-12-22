@@ -17,7 +17,7 @@ runs:
   using: composite
   steps:
     - name: Install Nix
-      uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
+      uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
     # Cache the Nix store via the standard GitHub Actions cache (actions/cache
     # under the hood). Unlike the retired magic-nix-cache, this does not
     # reverse-engineer GitHub's cache API, so it is not subject to the 418/429
@@ -36,10 +36,6 @@ runs:
     # the script body, so a hostile input cannot inject shell; the newline
     # guard exists because a newline in a value written KEY=value into
     # GITHUB_ENV would inject arbitrary extra variables.
-    # The installed Nix version leads both keys because restoring merges the
-    # cached store database into the fresh one, which fails when a Nix release
-    # has changed the database schema. Leading (not trailing) also keeps the
-    # restore prefix from matching a store saved by another Nix version.
     - name: Export cache key to job env
       shell: bash
       env:
@@ -50,14 +46,8 @@ runs:
           echo "::error::setup-nix cache key inputs must not contain newlines"
           exit 1
         esac
-        # The trailing newline becomes the "-" that separates it from the key.
-        nix_version="$(nix --version | tr -cs 'A-Za-z0-9.' '-')"
-        if [ -z "$nix_version" ]; then
-          echo "::error::could not determine the installed Nix version"
-          exit 1
-        fi
-        printf 'SETUP_NIX_PRIMARY_KEY=%s\n' "$nix_version$PRIMARY_KEY" >> "$GITHUB_ENV"
-        printf 'SETUP_NIX_RESTORE_PREFIX=%s\n' "$nix_version$RESTORE_PREFIX" >> "$GITHUB_ENV"
+        printf 'SETUP_NIX_PRIMARY_KEY=%s\n' "$PRIMARY_KEY" >> "$GITHUB_ENV"
+        printf 'SETUP_NIX_RESTORE_PREFIX=%s\n' "$RESTORE_PREFIX" >> "$GITHUB_ENV"
     - name: Nix store cache
       uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
       with:
