@@ -6,9 +6,9 @@
 //! `normalize_remote_url`, worktree-list parsing) take no runner and are tested
 //! directly. [`RealGit`] is the production runner over `std::process::Command`.
 
-use crate::error::{Result, VibeError};
 use std::path::Path;
 use std::process::Command;
+use vibe_core::error::{Result, VibeError};
 
 /// A single worktree entry parsed from `git worktree list --porcelain [-z]`.
 ///

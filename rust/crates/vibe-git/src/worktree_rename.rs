@@ -6,8 +6,8 @@
 //! dry-run textual forms of the mutating commands. All git access goes through
 //! the injected [`GitRunner`] so the command stays unit-testable.
 
-use crate::error::Result;
 use crate::git::GitRunner;
+use vibe_core::error::Result;
 
 /// Result of upstream detection for a branch.
 ///
@@ -69,8 +69,8 @@ pub fn get_rename_branch_command(old: &str, new: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::VibeError;
     use std::cell::RefCell;
+    use vibe_core::error::VibeError;
 
     /// Git scripted by exact arg-vector match, recording every call.
     struct ScriptGit {

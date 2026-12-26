@@ -16,6 +16,7 @@ test-util = []
 
 [dependencies]
 vibe-core.workspace = true
+vibe-git.workspace = true
 # vibe-native is depended on UNCONDITIONALLY (cfg-gating lives inside that crate),
 # so this consumer stays free of per-OS cfg.
 vibe-native.workspace = true

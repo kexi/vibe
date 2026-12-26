@@ -6,13 +6,13 @@
 //! inside, so recording is deterministic in tests; the binary supplies the real
 //! time. Loads tolerate a missing or corrupt file by returning an empty list.
 
-use crate::atomic::atomic_write;
-use crate::config_path;
-use crate::error::Result;
-use crate::io::Io;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
+use vibe_core::atomic::atomic_write;
+use vibe_core::config_path;
+use vibe_core::error::Result;
+use vibe_core::io::Io;
 
 /// Max MRU entries kept (oldest dropped first).
 pub const MAX_MRU_ENTRIES: usize = 50;
@@ -152,7 +152,7 @@ pub trait HasPath {
     fn path(&self) -> &str;
 }
 
-impl HasPath for crate::git::Worktree {
+impl HasPath for vibe_git::git::Worktree {
     fn path(&self) -> &str {
         &self.path
     }
@@ -161,13 +161,13 @@ impl HasPath for crate::git::Worktree {
 /// Save entries as pretty JSON + trailing newline via an atomic write.
 fn save_mru_data(io: &impl Io, entries: &[MruEntry]) -> Result<()> {
     let home = io.home().filter(|h| !h.is_empty()).ok_or_else(|| {
-        crate::error::VibeError::Configuration("HOME environment variable is not set".into())
+        vibe_core::error::VibeError::Configuration("HOME environment variable is not set".into())
     })?;
     config_path::ensure_config_dir(&home)?;
     let path = mru_file_path(&home)?;
 
     let mut content = serde_json::to_string_pretty(entries).map_err(|e| {
-        crate::error::VibeError::Configuration(format!("Failed to serialize mru.json: {e}"))
+        vibe_core::error::VibeError::Configuration(format!("Failed to serialize mru.json: {e}"))
     })?;
     content.push('\n');
 
@@ -177,7 +177,7 @@ fn save_mru_data(io: &impl Io, entries: &[MruEntry]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::Fixture;
 
     #[derive(Debug, Clone, PartialEq)]

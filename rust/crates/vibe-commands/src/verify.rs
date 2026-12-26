@@ -16,17 +16,17 @@
 //! fails closed on, so the diagnostic cannot drift from the error.
 
 use std::path::Path;
-use vibe_core::config::{parse_vibe_config, RawConfig, CONFIG_SEMANTICS_REV};
-use vibe_core::config_loader::{newly_effective_fields, ConfigRole, VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::config::{parse_vibe_config, RawConfig, CONFIG_SEMANTICS_REV};
+use vibe_config::config_loader::{newly_effective_fields, ConfigRole, VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings::{find_matching_entry, should_skip_hash_check, VibeSettings};
+use vibe_config::settings_io::load_user_settings;
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{get_repo_root, GitRunner};
 use vibe_core::hash::hash_content;
 use vibe_core::io::Io;
 use vibe_core::output::{error_log, log, success_log, warn_log, OutputOptions};
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings::{find_matching_entry, should_skip_hash_check, VibeSettings};
-use vibe_core::settings_io::load_user_settings;
 use vibe_core::Outcome;
+use vibe_git::git::{get_repo_root, GitRunner};
 
 /// Run `vibe verify`.
 pub fn verify_command(
@@ -311,10 +311,10 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
-    use vibe_core::git::RepoInfo;
+    use vibe_config::settings::{AllowEntry, RepoId};
+    use vibe_config::settings_io::save_user_settings;
     use vibe_core::io::FakeIo;
-    use vibe_core::settings::{AllowEntry, RepoId};
-    use vibe_core::settings_io::save_user_settings;
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";

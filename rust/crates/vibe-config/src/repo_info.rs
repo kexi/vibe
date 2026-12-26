@@ -5,10 +5,10 @@
 //! which feeds the trust store. The containment check below is deliberately
 //! stricter than the TS original (see the `// Why not` note).
 
-use crate::git::{normalize_remote_url, GitRunner, RepoInfo};
-use crate::hash;
 use crate::settings::RepoResolver;
 use std::path::Path;
+use vibe_core::hash;
+use vibe_git::git::{normalize_remote_url, GitRunner, RepoInfo};
 
 /// Repository info for `path`, or `None` if it is not inside a git repo (or any
 /// resolution step fails — matching the TS `try/catch → null`).
@@ -114,8 +114,8 @@ impl<G: GitRunner> RepoResolver for RealRepoResolver<'_, G> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::Result;
     use std::cell::RefCell;
+    use vibe_core::error::Result;
     use vibe_test_support::Fixture;
 
     /// A git runner scripted by exact arg-vector match.
@@ -147,7 +147,7 @@ mod tests {
             if args.contains(&"--get") {
                 return match &self.remote {
                     Some(url) => Ok(url.clone()),
-                    None => Err(crate::error::VibeError::GitOperation {
+                    None => Err(vibe_core::error::VibeError::GitOperation {
                         command: args.join(" "),
                         message: "no remote".into(),
                     }),

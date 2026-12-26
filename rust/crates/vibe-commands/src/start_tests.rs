@@ -3,14 +3,14 @@
 use super::*;
 use std::cell::RefCell;
 use std::sync::LazyLock;
+use vibe_config::worktree_path::ScriptOutput;
 use vibe_copy::copy::strategies::FakeCopyExecutor;
 use vibe_copy::copy::symlink::FakeSymlinkCreator;
 use vibe_copy::copy::types::CopyStrategyKind;
 use vibe_core::error::VibeError;
-use vibe_core::git::RepoInfo;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::{RecordingTracker, TrackerEvent};
-use vibe_core::worktree_path::ScriptOutput;
+use vibe_git::git::RepoInfo;
 use vibe_hooks::hooks::FakeHookRunner;
 use vibe_hooks::stdin::FakeStdin;
 use vibe_test_support::{fake_root_str, to_slash, Fixture};
@@ -850,9 +850,9 @@ fn trusted_config_repo() -> (Fixture, FakeIo, TrustResolver, String) {
 
 fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustResolver, String) {
     use std::collections::HashMap;
+    use vibe_config::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_config::settings_io::save_user_settings;
     use vibe_core::hash::hash_content;
-    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
-    use vibe_core::settings_io::save_user_settings;
 
     let fx = Fixture::new();
     let repo = fx.mkdir("repo");
@@ -894,9 +894,9 @@ fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustRes
 
 fn trusted_repo_with_submodule_config() -> (Fixture, FakeIo, TrustResolver, String) {
     use std::collections::HashMap;
+    use vibe_config::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_config::settings_io::save_user_settings;
     use vibe_core::hash::hash_content;
-    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
-    use vibe_core::settings_io::save_user_settings;
 
     let fx = Fixture::new();
     let repo_raw = fx.mkdir("repo");

@@ -27,9 +27,9 @@
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use vibe_core::error::Result;
-use vibe_core::git::{list_modified_files, list_untracked_files, GitPathRecord, GitRunner};
 use vibe_core::io::Io;
 use vibe_core::output::{sanitize_for_display, warn_log};
+use vibe_git::git::{list_modified_files, list_untracked_files, GitPathRecord, GitRunner};
 
 /// Config flags governing git-derived copy candidates (`[copy] untracked` / `modified`).
 ///

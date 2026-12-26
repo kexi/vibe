@@ -5,14 +5,14 @@
 //! to stderr. Produces no `cd` → [`Outcome::none`].
 
 use std::path::Path;
-use vibe_core::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings_io::{get_settings_path, remove_trusted_path};
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{get_repo_root, GitRunner};
 use vibe_core::io::Io;
 use vibe_core::output::{error_log, log, success_log, OutputOptions};
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings_io::{get_settings_path, remove_trusted_path};
 use vibe_core::Outcome;
+use vibe_git::git::{get_repo_root, GitRunner};
 
 /// Run `vibe untrust`.
 pub fn untrust_command(
@@ -69,10 +69,10 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
-    use vibe_core::git::RepoInfo;
+    use vibe_config::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_config::settings_io::{load_user_settings, save_user_settings};
     use vibe_core::io::FakeIo;
-    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
-    use vibe_core::settings_io::{load_user_settings, save_user_settings};
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";

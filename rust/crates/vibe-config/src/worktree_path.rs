@@ -17,10 +17,10 @@
 //! absolute path (no containment check) — all three are deliberate TS parity.
 
 use crate::config::VibeConfig;
-use crate::error::{Result, VibeError};
-use crate::io::Io;
 use crate::settings::VibeSettings;
 use std::path::Path;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
 
 /// Substitution context exposed to a `path_script` via `VIBE_*` env vars and
 /// used to build the default path.
@@ -211,9 +211,9 @@ fn join(a: &str, b: &str) -> String {
 mod tests {
     use super::*;
     use crate::config::WorktreeConfig;
-    use crate::io::FakeIo;
     use crate::settings::SettingsWorktree;
     use std::cell::RefCell;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::{fake_root, fake_root_str, to_slash, Fixture};
 
     /// Records the cmd + the (key, value) env overlays a script was asked to run.

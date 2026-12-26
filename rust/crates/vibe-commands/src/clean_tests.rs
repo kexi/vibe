@@ -2,16 +2,16 @@
 
 use super::*;
 use std::cell::RefCell;
+use vibe_config::settings::VibeSettings;
+use vibe_config::settings_io::save_user_settings;
 use vibe_copy::copy::native::FakeNative;
 use vibe_copy::fast_remove::FakeBackgroundSpawner;
 use vibe_core::clock::{FakeClock, FakeRandom};
 use vibe_core::error::VibeError;
-use vibe_core::git::RepoInfo;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::NullTracker;
-use vibe_core::settings::VibeSettings;
-use vibe_core::settings_io::save_user_settings;
 use vibe_core::timestamp::LocalTime;
+use vibe_git::git::RepoInfo;
 use vibe_hooks::hooks::FakeHookRunner;
 use vibe_hooks::stdin::FakeStdin;
 use vibe_test_support::{fake_root_str, Fixture};
@@ -671,8 +671,8 @@ fn trusted_clean_config(
     delete_branch: bool,
 ) -> (FakeIo, CleanTrustResolver) {
     use std::collections::HashMap;
+    use vibe_config::settings::{AllowEntry, RepoId};
     use vibe_core::hash::hash_content;
-    use vibe_core::settings::{AllowEntry, RepoId};
 
     let content = format!("[clean]\ndelete_branch = {delete_branch}\n");
     std::fs::write(std::path::Path::new(wt_path).join(".vibe.toml"), &content).unwrap();
@@ -868,8 +868,8 @@ fn already_removed_worktree_cds_to_main() {
 #[test]
 fn pre_clean_runs_in_worktree_post_clean_in_main() {
     use std::collections::HashMap;
+    use vibe_config::settings::{AllowEntry, RepoId};
     use vibe_core::hash::hash_content;
-    use vibe_core::settings::{AllowEntry, RepoId};
 
     let fx = Fixture::new();
     let wt = fx.mkdir("wt-feat");
@@ -964,8 +964,8 @@ impl RepoResolver for TrustResolver {
 /// Returns (fixture, io, resolver, worktree path).
 fn trusted_worktree_config(content: &str) -> (Fixture, FakeIo, TrustResolver, String) {
     use std::collections::HashMap;
+    use vibe_config::settings::{AllowEntry, RepoId};
     use vibe_core::hash::hash_content;
-    use vibe_core::settings::{AllowEntry, RepoId};
 
     let fx = Fixture::new();
     let wt = fx.mkdir("wt-feat");

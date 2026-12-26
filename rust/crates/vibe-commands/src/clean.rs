@@ -20,27 +20,27 @@
 //! in `extra`).
 
 use std::path::Path;
+use vibe_config::config::VibeConfig;
+use vibe_config::config_loader::load_vibe_config;
+use vibe_config::settings::{RepoResolver, VibeSettings};
+use vibe_config::settings_io::load_user_settings;
 use vibe_copy::copy::native::NativeClone;
 use vibe_copy::fast_remove::{
     cleanup_stale_trash, fast_remove_directory, is_fast_remove_supported, BackgroundSpawner,
 };
 use vibe_core::clock::{Clock, RandomSource};
-use vibe_core::config::VibeConfig;
-use vibe_core::config_loader::load_vibe_config;
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{
-    detect_broken_worktree_link, get_main_worktree_path, get_repo_root, get_worktree_by_path,
-    get_worktree_list, has_uncommitted_changes, is_main_worktree, GitRunner,
-};
 use vibe_core::io::Io;
 use vibe_core::output::{
     error_log, log, sanitize_for_display, success_log, verbose_log, warn_log, OutputOptions,
 };
 use vibe_core::progress::ProgressTracker;
 use vibe_core::prompt::Prompt;
-use vibe_core::settings::{RepoResolver, VibeSettings};
-use vibe_core::settings_io::load_user_settings;
 use vibe_core::{Outcome, ProcessControl};
+use vibe_git::git::{
+    detect_broken_worktree_link, get_main_worktree_path, get_repo_root, get_worktree_by_path,
+    get_worktree_list, has_uncommitted_changes, is_main_worktree, GitRunner,
+};
 use vibe_hooks::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
 use vibe_hooks::stdin::{read_worktree_hook_path, StdinReader};
 
@@ -584,8 +584,8 @@ where
     // never reach the removal logic.
     let known = get_worktree_list(deps.git)?;
     let contained = known.iter().any(|w| {
-        vibe_core::git::lexical_normalize_path(&w.path)
-            == vibe_core::git::lexical_normalize_path(&worktree_path)
+        vibe_git::git::lexical_normalize_path(&w.path)
+            == vibe_git::git::lexical_normalize_path(&worktree_path)
     });
     if !contained {
         warn_log(

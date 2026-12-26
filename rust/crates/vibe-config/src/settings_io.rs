@@ -5,19 +5,19 @@
 //! module wires it to the filesystem through the injected [`Io`] and a
 //! [`RepoResolver`], and implements the security-hardened atomic write.
 
-use crate::atomic::atomic_write;
 use crate::config::CONFIG_SEMANTICS_REV;
-use crate::error::{Result, VibeError};
-use crate::hash::hash_content;
-use crate::io::Io;
 use crate::settings::{
     find_matching_entry, get_schema_version, migrate_settings, push_hash_fifo_evicting,
     should_skip_hash_check, AllowEntry, RepoId, RepoResolver, VibeSettings, CURRENT_SCHEMA_VERSION,
 };
-use crate::{config_path, output};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use vibe_core::atomic::atomic_write;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::hash::hash_content;
+use vibe_core::io::Io;
+use vibe_core::{config_path, output};
 
 /// `$HOME/.config/vibe/settings.json`.
 pub fn get_settings_path(home: &str) -> Result<PathBuf> {
@@ -96,7 +96,7 @@ pub fn load_user_settings(
 /// if the loaded settings carried an old `$schema` through
 /// [`VibeSettings::extra`] — [`with_schema_first`] drops any existing `$schema`
 /// from the body so it is written exactly once and never stale. See
-/// [`crate::atomic::atomic_write`] for the write strategy.
+/// [`vibe_core::atomic::atomic_write`] for the write strategy.
 pub fn save_user_settings(io: &impl Io, settings: &VibeSettings, version: &str) -> Result<()> {
     let home = require_home(io)?;
     config_path::ensure_config_dir(&home)?;
@@ -354,7 +354,7 @@ pub fn remove_trusted_path(
 /// returns a mutable reference so a matched entry's hash history can be extended.
 fn find_matching_entry_mut<'a>(
     allow: &'a mut [AllowEntry],
-    repo_info: &crate::git::RepoInfo,
+    repo_info: &vibe_git::git::RepoInfo,
 ) -> Option<&'a mut AllowEntry> {
     allow.iter_mut().find(|entry| {
         if entry.relative_path != repo_info.relative_path {
@@ -406,11 +406,11 @@ fn with_schema_first(schema_url: &str, body: Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::RepoInfo;
-    use crate::io::FakeIo;
     use crate::settings::{AllowEntry, Permissions, RepoId};
     use std::collections::HashMap;
     use std::path::Path;
+    use vibe_core::io::FakeIo;
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";
@@ -436,7 +436,7 @@ mod tests {
             self.repos.get(&key).cloned()
         }
         fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-            crate::hash::hash_file(path).map_err(|e| e.to_string())
+            vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
         }
     }
 

@@ -7,8 +7,8 @@
 //! `--` (it is an option value, not a positional); the leading-dash reject on a
 //! stdin-sourced name (see `stdin.rs`) guards that slot.
 
-use crate::error::{Result, VibeError};
 use crate::git::GitRunner;
+use vibe_core::error::{Result, VibeError};
 
 /// Options for creating a worktree.
 pub struct CreateWorktreeOptions<'a> {
