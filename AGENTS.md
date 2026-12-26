@@ -70,10 +70,13 @@ WSL2 is also supported via Linux binaries.
 
 ## Architecture
 
-- **Implementation**: Rust binary (`rust/crates/vibe`); the worktree-management
-  logic lives in `rust/crates/vibe-core`, with the CoW clone code in
-  `rust/crates/vibe-native` (statically linked). The dead TypeScript
-  implementation was removed in Phase 6.
+- **Implementation**: Rust 12-crate workspace (`rust/Cargo.toml`): the binary
+  crate (`rust/crates/vibe`), CLI commands (`vibe-commands`), upgrade check
+  (`vibe-upgrade`), L2 domain crates (`vibe-git`, `vibe-config`, `vibe-copy`,
+  `vibe-hooks`, `vibe-summary`), foundational primitives (`vibe-core`,
+  `vibe-shell`), native CoW/trash syscalls (`vibe-native`, statically linked),
+  and test fixtures (`vibe-test-support`). The dead TypeScript implementation
+  was removed in Phase 6.
 - **Distribution**: npm ships a thin launcher shim (`packages/npm/bin/vibe.cjs`)
   whose `optionalDependencies` are the four per-platform binary packages
   (`packages/vibe-{linux,darwin}-{x64,arm64}`); the shim execs the binary for the

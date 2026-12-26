@@ -2,10 +2,10 @@
 //!
 //! Ported from `packages/native/src` with ALL N-API scaffolding removed
 //! (`napi`/`napi-derive`/`napi-build`/`tokio` and the `*_async` fns). Only
-//! synchronous `pub fn`s remain; `vibe-core` links this as an ordinary Rust
+//! synchronous `pub fn`s remain; `vibe-copy` links this as an ordinary Rust
 //! dependency and offloads concurrency itself (`std::thread`).
 //!
-//! The platform module is cfg-gated INSIDE this crate, so `vibe-core` can depend
+//! The platform module is cfg-gated INSIDE this crate, so `vibe-copy` can depend
 //! on `vibe-native` unconditionally (no cfg in the consumer): on macOS it uses
 //! `clonefile`, on Linux `FICLONE`, elsewhere a stub that reports unavailable.
 //!
@@ -22,7 +22,7 @@
 //!   path) and preserves permissions before the `FICLONE` ioctl.
 //!
 //! Callers remain responsible for path-traversal/containment checks (this crate
-//! does NOT canonicalize) — see `vibe-core`'s `glob` containment guard.
+//! does NOT canonicalize) — see `vibe-copy`'s `glob` containment guard.
 
 pub mod error;
 

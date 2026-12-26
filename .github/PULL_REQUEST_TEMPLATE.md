@@ -19,7 +19,7 @@
 <!--
   How did you verify your changes work correctly?
   Examples:
-  - Added unit tests in `rust/crates/vibe-core/src/...`
+  - Added unit tests in `rust/crates/<crate>/src/...`
   - Ran `pnpm run check:all` and all checks pass
   - Manually tested with `vibe start <branch>`
 -->

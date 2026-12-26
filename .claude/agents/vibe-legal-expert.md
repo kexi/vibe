@@ -20,7 +20,7 @@ Your role is to verify that all dependencies are license-compatible with MIT out
 
 **What actually ships (audit scope):**
 
-- The **Rust binary** (`rust/crates/vibe`, with `vibe-core` and `vibe-native` statically linked). Its dependencies are crates declared in `rust/Cargo.toml` (`[workspace.dependencies]`) and the per-crate `rust/crates/*/Cargo.toml`, resolved by `rust/Cargo.lock`. **This is the primary audit surface** — every crate is statically linked into the distributed artifact.
+- The **Rust binary** (`rust/crates/vibe`, statically linking `vibe-commands`, `vibe-upgrade`, `vibe-git`, `vibe-config`, `vibe-copy`, `vibe-hooks`, `vibe-summary`, `vibe-core`, `vibe-shell`, and `vibe-native`). Its dependencies are crates declared in `rust/Cargo.toml` (`[workspace.dependencies]`) and the per-crate `rust/crates/*/Cargo.toml`, resolved by `rust/Cargo.lock`. **This is the primary audit surface** — every crate is statically linked into the distributed artifact.
 - `packages/npm` — the launcher shim `bin/vibe.cjs`. **No runtime dependencies**; `optionalDependencies` are the five per-platform binary packages only. The root `LICENSE` is copied in at publish time (npm includes a top-level LICENSE regardless of `files`).
 - `packages/vibe-{linux,darwin}-{x64,arm64}` and `packages/vibe-win32-x64` — ship `bin/` (the Rust release binary), `LICENSE` (vibe's MIT terms) and `THIRD-PARTY-LICENSES.md`, generated from `cargo metadata` by `scripts/generate-third-party-licenses.ts`. Both are staged by `scripts/stage-platform-package.ts` and asserted present by `scripts/verify-platform-tarball.ts`.
 
@@ -182,7 +182,7 @@ This reveals whether the flagged package is:
 - Present only under `-e dev` / a non-shipped target (much lower severity)
 
 Feature flags are a real remediation lever here: the existing `ureq` / `rustls` wiring in
-`rust/crates/vibe-core/Cargo.toml` uses `default-features = false` precisely to control which
+`rust/crates/vibe-upgrade/Cargo.toml` uses `default-features = false` precisely to control which
 crypto provider gets linked (`cargo tree -i ring` must stay empty). A flagged crate can often
 be dropped by narrowing features rather than replacing the parent.
 
@@ -214,7 +214,7 @@ grep -rnE 'ureq::|reqwest|https?://|API_KEY|api_key|apiKey|Authorization' rust/c
 grep -rnE 'fetch\(|axios|got\(|https?://|API_KEY|api_key|apiKey' scripts/ packages/npm/bin/
 ```
 
-Known-good baseline: `rust/crates/vibe-core/src/http.rs` reaches GitHub only for the
+Known-good baseline: `rust/crates/vibe-upgrade/src/http.rs` reaches npm (`registry.npmjs.org`) only for the
 `vibe upgrade` release check (ureq + rustls). A new outbound host, or credential handling
 anywhere, is the signal worth flagging.
 

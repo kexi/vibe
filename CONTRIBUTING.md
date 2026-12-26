@@ -269,18 +269,18 @@ When contributing to vibe, please keep these security considerations in mind:
 ### Input Validation
 
 - Always validate user inputs, especially file paths and branch names
-- Use `validate_path()` from `rust/crates/vibe-core/src/copy/types.rs` for path validation
+- Use `validate_path()` from `rust/crates/vibe-core/src/path_validation.rs` (also re-wrapped in `rust/crates/vibe-copy/src/copy/types.rs`) for path validation
 - Check for null bytes, newlines, and shell command substitution patterns
 
 ### External Command Execution
 
 - Use `std::process::Command` with argument arrays, not shell strings, to prevent injection
 - Never pass untrusted input directly to shell commands
-- The `run_hooks()` function in `rust/crates/vibe-core/src/hooks.rs` executes user-defined commands - this is intentional, but the trust mechanism must be respected
+- The `run_hooks()` function in `rust/crates/vibe-hooks/src/hooks.rs` executes user-defined commands - this is intentional, but the trust mechanism must be respected
 
 ### Trust Mechanism
 
-- The trust system (`rust/crates/vibe-core/src/settings_io.rs`) uses SHA-256 hashes to verify configuration file integrity
+- The trust system (`rust/crates/vibe-config/src/settings_io.rs`) uses SHA-256 hashes to verify configuration file integrity
 - Trust is repository-based (identified by remote URL or repo root)
 - Always require explicit user consent before executing hook commands from untrusted sources
 
@@ -288,7 +288,7 @@ When contributing to vibe, please keep these security considerations in mind:
 
 - Use atomic file operations (temp file + rename) for settings to prevent corruption
 - Validate paths before copy operations to prevent directory traversal
-- The `TOCTOU` (time-of-check to time-of-use) race condition is addressed in `verify_trust_and_read()` (`rust/crates/vibe-core/src/settings_io.rs`) - this function reads the file content and verifies its hash atomically, preventing attackers from modifying the file between the check and use
+- The `TOCTOU` (time-of-check to time-of-use) race condition is addressed in `verify_trust_and_read()` (`rust/crates/vibe-config/src/settings_io.rs`) - this function reads the file content and verifies its hash atomically, preventing attackers from modifying the file between the check and use
 
 ### Reporting Security Issues
 

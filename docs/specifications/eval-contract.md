@@ -35,12 +35,12 @@ Consequence: any stray byte on stdout is executed by the user's shell. The contr
 | **human channel**| stderr. Progress, logs, warnings, errors, `--help`, `--version`. Never evaluated.                 |
 | **wrapper**      | The shell function installed by `vibe shell-setup` that runs the binary and evals its stdout.      |
 | **child binary** | The real `vibe` executable, invoked as `command vibe` / `^vibe` / `vibe.exe` to bypass the wrapper. |
-| **`Outcome`**    | The value a command handler returns (`rust/crates/vibe-core/src/commands/mod.rs`); describes what — if anything — the binary should write to stdout. |
+| **`Outcome`**    | The value a command handler returns (`rust/crates/vibe-core/src/outcome.rs`); describes what — if anything — the binary should write to stdout. |
 | **dialect**      | The output grammar variant selected by the internal global flag `--eval-dialect <posix\|nu\|powershell>`. Posix is the default (used whenever the flag is absent) and is the wire-compatible legacy grammar. |
 
 ## 3. Wrapper functions per shell
 
-Emitted by `rust/crates/vibe-core/src/commands/shell_setup.rs` (`shell_function`), one per line, each followed by a single `\n`.
+Emitted by `rust/crates/vibe-shell/src/shell.rs` (`shell_function`, invoked via `rust/crates/vibe-commands/src/shell_setup.rs`), one per line, each followed by a single `\n`.
 
 | Shell        | Wrapper text (byte-exact)                                                        |
 | ------------ | -------------------------------------------------------------------------------- |
@@ -63,7 +63,7 @@ Emitted by `rust/crates/vibe-core/src/commands/shell_setup.rs` (`shell_function`
 
 - `rust/crates/vibe/src/eval_output.rs::write_outcome` is the **only** function in production code that writes to stdout.
 - It is called **exactly once**, from `rust/crates/vibe/src/main.rs`, on the `Ok` branch of `dispatch`.
-- Any other `println!`, `print!`, `std::io::stdout()`, or `dbg!` in production code is a defect. Command handlers in `vibe-core` **MUST NOT** print; they return an `Outcome` and let the binary decide.
+- Any other `println!`, `print!`, `std::io::stdout()`, or `dbg!` in production code is a defect. Command handlers in `vibe-commands` / `vibe-upgrade` (and all library crates) **MUST NOT** print; they return an `Outcome` and let the binary decide.
 - This rule is **mechanically enforced**, not merely documented: clippy's `print_stdout` and `dbg_macro` lints are denied workspace-wide, and `rust/clippy.toml` puts `std::io::stdout` on the disallowed-methods list. The single `#[allow]` in the workspace lives in `rust/crates/vibe/src/eval_output.rs`. A new stdout write anywhere else fails `just check-rust` / CI.
 - If `write_outcome` fails (see the newline guard), the error is reported to stderr and the process exits non-zero — nothing is written to stdout.
 
@@ -104,12 +104,12 @@ Normative rules:
 
 - All human-facing output **MUST** go to stderr: `log`/`verbose_log`/`success_log`/`warn_log`/`error_log` (`rust/crates/vibe-core/src/output.rs`), progress rendering (`ProgressDrawTarget::stderr()`), interactive prompts, clap `--help` and parse errors, and the custom `--version` block.
 - clap errors are written to stderr explicitly in `main.rs` (clap would otherwise send `--help` to stdout, which the wrapper would execute).
-- Lifecycle hook output (`rust/crates/vibe-core/src/hooks.rs`): with no progress tracker, a hook's **stdout is forwarded to stderr**; with a tracker it is suppressed to keep the display clean. A failed hook always shows its stderr. Hook output **MUST NOT** reach the process's stdout under any configuration.
-- `vibe-core` **MUST NOT** write to stdout at all; it has no stdout seam.
+- Lifecycle hook output (`rust/crates/vibe-hooks/src/hooks.rs`): with no progress tracker, a hook's **stdout is forwarded to stderr**; with a tracker it is suppressed to keep the display clean. A failed hook always shows its stderr. Hook output **MUST NOT** reach the process's stdout under any configuration.
+- Library crates (`vibe-core`, `vibe-commands`, `vibe-hooks`, `vibe-shell`, etc.) **MUST NOT** write to stdout at all; they have no stdout seam.
 
 ## 6. Escaping
 
-`rust/crates/vibe-core/src/shell.rs`:
+`rust/crates/vibe-shell/src/shell.rs`:
 
 - `shell_escape(value)` replaces each `'` with `'\''` (close quote, escaped literal quote, reopen quote). `$`, backticks and double quotes are inert inside single quotes and are left as-is.
 - `escape_shell_path` is an alias for paths.
@@ -146,7 +146,7 @@ Remaining limitations:
 
 ### 7.1 Request (stdin)
 
-Read by `rust/crates/vibe-core/src/stdin.rs`, the untrusted-input boundary.
+Read by `rust/crates/vibe-hooks/src/stdin.rs`, the untrusted-input boundary.
 
 | Rule                                                                                             |
 | ------------------------------------------------------------------------------------------------ |
@@ -173,7 +173,7 @@ Diagnostics for both are `[cc-worktree-hook]`-prefixed lines on stderr.
 
 | Tier                                                     | Proves                                                                                              |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Unit tests (`#[cfg(test)]` in `vibe-core` / `vibe`)       | Handler logic and the `Outcome` a handler returns. They **cannot** prove the stream split — no process boundary exists. |
+| Unit tests (`#[cfg(test)]` in `vibe-core` / `vibe-commands` / `vibe-shell` / `vibe`) | Handler logic and the `Outcome` a handler returns. They **cannot** prove the stream split — no process boundary exists. |
 | `rust/crates/vibe/tests/eval_contract.rs`                 | Drives the **built** binary with stdout and stderr on **separate pipes** and asserts the exact bytes on each stream. The only tier that can prove the split. |
 | `rust/crates/vibe/tests/wrapper_round_trip.rs`            | Runs the **real shells** (bash, zsh, fish, nu, pwsh), installs the wrapper the binary emits, and asserts the shell's own cwd actually changed — including a path containing a single quote. The only tier that can prove the wrapper *works*, as opposed to that the bytes are what we expect. Each shell is skipped when the interpreter is absent; setting `VIBE_REQUIRE_SHELLS` turns absence into a failure, and CI sets it so no shell is silently skipped. |
 | PTY E2E (`packages/e2e`)                                  | Interactive behaviour (prompts, TTY detection). A PTY **merges** the two streams by design, so it cannot assert the split. |
@@ -222,15 +222,15 @@ Implementation ground truth:
 
 - `rust/crates/vibe/src/eval_output.rs` — the single stdout write point and the newline guard
 - `rust/crates/vibe/src/main.rs` — the single call site; clap output routed to stderr
-- `rust/crates/vibe-core/src/commands/mod.rs` — `Outcome` and its constructors
-- `rust/crates/vibe-core/src/shell.rs` — `shell_escape`, `format_cd_command`
-- `rust/crates/vibe-core/src/commands/shell_setup.rs` — wrapper text per shell
-- `rust/crates/vibe-core/src/output.rs`, `rust/crates/vibe-core/src/hooks.rs` — the stderr side
-- `rust/crates/vibe-core/src/stdin.rs`, `rust/crates/vibe/src/cli.rs` — the Claude Code hook protocol, `--eval-dialect`, and the internal-flag exclusion list
+- `rust/crates/vibe-core/src/outcome.rs` — `Outcome` and its constructors
+- `rust/crates/vibe-shell/src/shell.rs` — `shell_escape`, `format_cd_command`, `shell_function`
+- `rust/crates/vibe-commands/src/shell_setup.rs` — `shell-setup` command handler
+- `rust/crates/vibe-core/src/output.rs`, `rust/crates/vibe-hooks/src/hooks.rs` — the stderr side
+- `rust/crates/vibe-hooks/src/stdin.rs`, `rust/crates/vibe/src/cli.rs` — the Claude Code hook protocol, `--eval-dialect`, and the internal-flag exclusion list
 - `rust/clippy.toml` — the disallowed-methods list that keeps `std::io::stdout` out of production code
 - `rust/crates/vibe/tests/eval_contract.rs` — the executable form of this specification
 - `rust/crates/vibe/tests/wrapper_round_trip.rs` — real-shell round trip for every wrapper and dialect
-- `rust/crates/vibe-core/src/commands/doctor.rs` — stale-wrapper detection (§6.1)
+- `rust/crates/vibe-commands/src/doctor.rs` — stale-wrapper detection (§6.1)
 
 Related documents:
 

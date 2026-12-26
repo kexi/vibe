@@ -14,7 +14,7 @@ A comprehensive security checklist for the vibe CLI tool. Each category includes
 ## 2. Path Traversal
 
 - **Risk**: Accessing files outside intended directories via `../` sequences
-- **Mitigation**: `validate_path` (`rust/crates/vibe-core/src/copy/types.rs`) plus canonicalize + containment checks in `repo_info.rs` keep paths within expected boundaries
+- **Mitigation**: `validate_path` (`rust/crates/vibe-core/src/path_validation.rs`, `rust/crates/vibe-copy/src/copy/types.rs`) plus canonicalize + containment checks in `rust/crates/vibe-config/src/repo_info.rs` keep paths within expected boundaries
 - **Enforcement**: Code review + runtime validation
 
 ## 3. Symlink Attacks
@@ -26,7 +26,7 @@ A comprehensive security checklist for the vibe CLI tool. Each category includes
 ## 4. TOCTOU (Time-of-Check-to-Time-of-Use) Races
 
 - **Risk**: File state changes between security check and usage
-- **Mitigation**: `verify_trust_and_read` (`rust/crates/vibe-core/src/settings_io.rs`) reads the file once and hashes that exact content (no re-read)
+- **Mitigation**: `verify_trust_and_read` (`rust/crates/vibe-config/src/settings_io.rs`) reads the file once and hashes that exact content (no re-read)
 - **Enforcement**: Architectural pattern in trust verification
 
 ## 5. Environment Variable Injection
@@ -79,7 +79,7 @@ A gitleaks hit means the secret is already in the working tree or git history an
 ## 10. Shell Output Injection
 
 - **Risk**: Paths containing special characters (e.g., single quotes) causing shell injection when `eval`'d
-- **Mitigation**: `shell_escape()` (`rust/crates/vibe-core/src/shell.rs`) escapes single quotes in all `cd` output
+- **Mitigation**: `shell_escape()` (`rust/crates/vibe-shell/src/shell.rs`) escapes single quotes in all `cd` output
 - **Enforcement**: Custom security check script detects unescaped `cd` patterns
 - **Reference**: Full protocol specification: [specifications/eval-contract.md](specifications/eval-contract.md)
 

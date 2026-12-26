@@ -26,28 +26,38 @@ WebFetch(url: "https://clig.dev/", prompt: "Extract all CLI design guidelines an
 
 ## 1. Workspace Structure
 
-The Cargo workspace lives at `rust/` (`rust/Cargo.toml`), with four crates:
+The Cargo workspace lives at `rust/` (`rust/Cargo.toml`), with twelve crates:
 
-| Crate              | Path                       | Responsibility                                                                                          |
-| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `vibe`             | `rust/crates/vibe`         | The binary. clap parsing, dispatch, process exit, and **the single stdout write**. No business logic.    |
-| `vibe-core`        | `rust/crates/vibe-core`    | All logic: commands, git, copy, settings, trust, output, hooks. **CLI-free** — no clap, no process exit. |
-| `vibe-native`      | `rust/crates/vibe-native`  | CoW clone syscalls + trash. Plain `rlib`, statically linked. N-API scaffolding fully removed.            |
-| `vibe-test-support`| `rust/crates/vibe-test-support` | `Fixture` (TempDir wrapper) + the `fs_fixture!` macro used by tests in every crate.                 |
+| Crate               | Path                            | Responsibility                                                                                                                               |
+| ------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vibe`              | `rust/crates/vibe`              | The binary. clap parsing, dispatch, composition root, process exit, and **the single stdout write**. No business logic.                      |
+| `vibe-commands`     | `rust/crates/vibe-commands`     | All 13 non-upgrade command handlers + `StartCommand`/`UnimplementedStart`. **CLI-free** — no clap, no process exit.                          |
+| `vibe-upgrade`      | `rust/crates/vibe-upgrade`      | `upgrade` command, npm registry metadata (`upgrade_meta`), and `ureq` + `rustls` (`aws-lc-rs`) HTTP client (`http`). `test-util` feature.    |
+| `vibe-git`          | `rust/crates/vibe-git`          | `git` runner/parsers, `worktree_ops`, `worktree_rename`, `worktree_validator`. Depends only on `vibe-core` (zero external dependencies).     |
+| `vibe-config`       | `rust/crates/vibe-config`       | `config`, `config_loader`, `settings`, `settings_io`, `repo_info`, `worktree_path`, `mru`.                                                   |
+| `vibe-copy`         | `rust/crates/vibe-copy`         | `copy/` strategies, `glob`, `copy_runner`, `git_copy`, `fast_remove`. Sole consumer of `vibe-native`; `test-util` feature.                   |
+| `vibe-hooks`        | `rust/crates/vibe-hooks`        | Lifecycle `hooks` runner and untrusted `stdin` JSON parsing. `test-util` feature.                                                            |
+| `vibe-summary`      | `rust/crates/vibe-summary`      | Batch `[summary]` command `runner` and `cache`. `test-util` feature.                                                                         |
+| `vibe-core`         | `rust/crates/vibe-core`         | Foundational L1 primitives: `ansi`, `atomic`, `clock`, `config_path`, `duration`, `error`, `fuzzy`, `hash`, `io`, `outcome`, `output`, `path_validation`, `process`, `progress`, `prompt`, `timestamp`. `test-util` feature. |
+| `vibe-shell`        | `rust/crates/vibe-shell`        | L0 leaf (zero dependencies): `shell` escaping/dialects/wrappers and `completion/{mod,spec,fish,zsh}`.                                        |
+| `vibe-native`       | `rust/crates/vibe-native`       | CoW clone syscalls + trash. Plain `rlib`, statically linked into `vibe-copy`. N-API scaffolding fully removed.                               |
+| `vibe-test-support` | `rust/crates/vibe-test-support` | `Fixture` (TempDir wrapper) + the `fs_fixture!` macro used by tests in every crate.                                                          |
 
-**Strict one-way dependency**: `vibe` → `vibe-core` → `vibe-native`. Never introduce a
-back-edge. `vibe-core` must not know it is being driven by a CLI; `vibe-native` must
-not know about `VibeError`.
+**Strict one-way dependency**:
+- `vibe` → `vibe-commands` / `vibe-upgrade` → L2 crates (`vibe-git`, `vibe-config`, `vibe-copy`, `vibe-hooks`, `vibe-summary`) → `vibe-core` / `vibe-shell`
+- `vibe-copy` → `vibe-native` (sole consumer)
+- `vibe-config` → `vibe-git`
+Never introduce a back-edge. Library crates must not know they are being driven by a CLI; `vibe-native` must not know about `VibeError`; `vibe-shell` has zero dependencies.
 
-**Platform gating is localized**: all `cfg(target_os = ...)` lives inside
-`vibe-native` (`darwin.rs`, `linux.rs`, `unsupported.rs` behind `lib.rs`). `vibe-core`
+**Platform gating is localized**: all `cfg(target_os = ...)` for CoW lives inside
+`vibe-native` (`darwin.rs`, `linux.rs`, `unsupported.rs` behind `lib.rs`). `vibe-copy`
 selects behaviour at *runtime* through capability probes, not compile-time cfg. If you
-find yourself adding `#[cfg(target_os)]` to `vibe-core`, that is a design smell — push
+find yourself adding `#[cfg(target_os)]` to `vibe-core` or `vibe-copy`, that is a design smell — push
 it down into `vibe-native` or express it as a runtime capability.
 
-**Test seams cross the crate boundary via a feature**: `vibe-core`'s `test-util`
-feature exports the `Fake*` implementations so the binary crate's own tests can build
-command invocations without real I/O. Production builds never enable it.
+**Test seams cross crate boundaries via a feature**: the 5 crates exposing `Fake*` test doubles
+(`vibe-core`, `vibe-copy`, `vibe-hooks`, `vibe-summary`, `vibe-upgrade`) each define a
+`test-util` feature (enabled only in `[dev-dependencies]` downstream). Production builds never enable it.
 
 **Distribution packages** live outside the Rust workspace, under `packages/`:
 
@@ -90,8 +100,8 @@ parsing). Cross-flag rules clap cannot express are validated in `dispatch`
 
 `rust/crates/vibe/src/commands/mod.rs` is the composition root: it constructs the
 production seams (`RealIo`, `RealGit`, `RealRepoResolver`, `UreqClient`, `RealPrompt`)
-and delegates to `vibe_core::commands::*`. Command implementations live in
-`rust/crates/vibe-core/src/commands/`.
+and delegates to `vibe_commands::*` (and `vibe_upgrade::upgrade_command_run`). Command
+implementations live in `rust/crates/vibe-commands/src/` and `rust/crates/vibe-upgrade/src/command.rs`.
 
 ---
 
@@ -112,7 +122,7 @@ stdout as a security change. The load-bearing invariants when designing:
   inject a second command).
 - **All human-facing output goes to stderr** — `rust/crates/vibe-core/src/output.rs`
   helpers gated by `OutputOptions`, plus `progress.rs` and clap's errors/help.
-- **Byte-stability**: `shell.rs` escaping and the generated wrapper/completion output
+- **Byte-stability**: `vibe-shell/src/shell.rs` escaping and the generated wrapper/completion output
   must stay byte-identical; shell wrappers in the wild depend on the exact bytes.
 
 ---
@@ -123,26 +133,27 @@ Dependency injection is done with narrow traits, each with a `Real*` production 
 and a `Fake*` test impl. There is no context object and no service locator: commands
 take the seams they need as `&impl Trait` parameters.
 
-| Seam                                    | Module                    | Covers                                        |
-| --------------------------------------- | ------------------------- | --------------------------------------------- |
-| `Io` / `RealIo` / `FakeIo`              | `io.rs`                   | stderr, stdin, env vars, home dir, tty checks |
-| `Clock`, `RandomSource`                 | `clock.rs`                | time and randomness (temp names, timestamps)  |
-| `GitRunner` / `RealGit`                 | `git.rs`                  | **all** git invocation; pure parsers alongside |
-| `RepoResolver`                          | `settings.rs`             | repo identity resolution for trust matching   |
-| `HookRunner`                            | `hooks.rs`                | user hook execution                           |
-| `Prompt`                                | `prompt.rs`               | interactive confirmations / selection         |
-| `StdinReader`                           | `stdin.rs`                | untrusted stdin payloads                      |
-| `ProgressTracker`                       | `progress.rs`             | `Indicatif` / `Null` / `Recording` impls      |
-| `BackgroundSpawner`                     | `fast_remove.rs`          | detached cleanup processes                    |
-| `HttpClient` / `UreqClient`             | `http.rs`                 | upgrade metadata fetch                        |
-| `CopyExecutor`, `NativeClone`, `CapabilityProbe` | `copy/`          | copy strategy + CoW probing                   |
+| Seam                                    | Crate & Module                   | Covers                                        |
+| --------------------------------------- | -------------------------------- | --------------------------------------------- |
+| `Io` / `RealIo` / `FakeIo`              | `vibe-core/src/io.rs`            | stderr, stdin, env vars, home dir, tty checks |
+| `Clock`, `RandomSource`                 | `vibe-core/src/clock.rs`         | time and randomness (temp names, timestamps)  |
+| `GitRunner` / `RealGit`                 | `vibe-git/src/git.rs`            | **all** git invocation; pure parsers alongside |
+| `RepoResolver`                          | `vibe-config/src/settings.rs`    | repo identity resolution for trust matching   |
+| `HookRunner`                            | `vibe-hooks/src/hooks.rs`        | user hook execution                           |
+| `Prompt`                                | `vibe-core/src/prompt.rs`        | interactive confirmations / selection         |
+| `StdinReader`                           | `vibe-hooks/src/stdin.rs`        | untrusted stdin payloads                      |
+| `ProgressTracker`                       | `vibe-core/src/progress.rs`      | `Indicatif` / `Null` / `Recording` impls      |
+| `BackgroundSpawner`                     | `vibe-copy/src/fast_remove.rs`   | detached cleanup processes                    |
+| `HttpClient` / `UreqClient`             | `vibe-upgrade/src/http.rs`       | upgrade metadata fetch                        |
+| `CopyExecutor`, `NativeClone`, `CapabilityProbe` | `vibe-copy/src/copy/`   | copy strategy + CoW probing                   |
+| `SummaryRunner`                         | `vibe-summary/src/runner.rs`     | batch `[summary]` command execution           |
 
 **Rules**:
 
 - A command function must not touch `std::env`, `std::io::stderr`, `std::process`, or
   spawn a process directly — go through a seam.
-- Seams are constructed **at the edge**, in the binary crate. `vibe-core` never
-  instantiates `RealIo` in library code paths.
+- Seams are constructed **at the edge**, in the binary crate. Library crates never
+  instantiate `RealIo` in library code paths.
 - New capability that needs mocking → new narrow trait, not a new method on `Io`.
 
 ---
@@ -189,17 +200,17 @@ unit-testable and `vibe-core` side-effect-free.
 
 ## 6. Copy / CoW Strategy
 
-**`copy/types.rs`** — `CopyStrategyKind { Clonefile, Clone, Rsync, Robocopy, Standard }`
-and `validate_path`, which rejects null bytes, newlines, `$(`, and backticks
+**`vibe-copy/src/copy/types.rs`** — `CopyStrategyKind { Clonefile, Clone, Rsync, Robocopy, Standard }`
+and `validate_path` (delegating to `vibe-core/src/path_validation.rs`), which rejects null bytes, newlines, `$(`, and backticks
 (defense-in-depth on top of argv-array process spawning).
 
-**`copy/native.rs`** — the `NativeClone` seam bridging to `vibe-native`.
+**`vibe-copy/src/copy/native.rs`** — the `NativeClone` seam bridging to `vibe-native`.
 
-**`copy/detector.rs`** — `CapabilityProbe` determines support empirically: it *actually
+**`vibe-copy/src/copy/detector.rs`** — `CapabilityProbe` determines support empirically: it *actually
 clones a temp file* rather than sniffing filesystem types. `cp -c` on macOS,
 `cp --reflink=auto` on Linux.
 
-**`copy/strategies.rs`** — `RealCopyExecutor` selects and caches **one** directory
+**`vibe-copy/src/copy/strategies.rs`** — `RealCopyExecutor` selects and caches **one** directory
 strategy per process (probing is expensive; a per-item decision would also make
 behaviour non-deterministic across a single run).
 
@@ -236,37 +247,37 @@ from a `Mutex<VecDeque>` queue.
 
 ## 7. Trust & Security Mechanisms
 
-**`hash.rs`** — lowercase-hex SHA-256. The encoding is byte-compatible with existing
+**`vibe-core/src/hash.rs`** — lowercase-hex SHA-256. The encoding is byte-compatible with existing
 trust records on users' disks; changing it invalidates every stored hash.
 
-**`settings.rs`** — `CURRENT_SCHEMA_VERSION = 3`, `MAX_HASH_HISTORY = 100`. The
+**`vibe-config/src/settings.rs`** — `CURRENT_SCHEMA_VERSION = 3`, `MAX_HASH_HISTORY = 100`. The
 migration ladder v0 → v1 → v2 → v3 is a chain of **pure** functions driven by a `while
 version < CURRENT` loop with a **no-progress guard** (a migration that fails to bump
 the version must not spin forever). `find_matching_entry` does repository-based
 matching; `push_hash_fifo` maintains the bounded hash history so branch switching does
 not require re-trusting.
 
-**`settings_io.rs`** — `verify_trust_and_read` reads the file **exactly once** and
+**`vibe-config/src/settings_io.rs`** — `verify_trust_and_read` reads the file **exactly once** and
 returns the verified bytes. Callers must never re-open the path: re-reading after
 verification is the TOCTOU hole this function exists to close. `add_trusted_path`
 canonicalizes once and derives *both* the repository identity and the hash from that
 single real path.
 
-**`config_loader.rs`** — `.vibe.toml` and `.vibe.local.toml` are both read through
+**`vibe-config/src/config_loader.rs`** — `.vibe.toml` and `.vibe.local.toml` are both read through
 `verify_trust_and_read`. An untrusted file yields `VibeError::Configuration`; the
 binary owns the exit.
 
-**`atomic.rs`** — `atomic_write` = write temp + `rename`. On unix the temp file is
+**`vibe-core/src/atomic.rs`** — `atomic_write` = write temp + `rename`. On unix the temp file is
 created `O_EXCL` with mode `0600`.
 
-**`stdin.rs`** — the untrusted-input boundary: ≤ 1 MB cap, JSON objects only,
+**`vibe-hooks/src/stdin.rs`** — the untrusted-input boundary: ≤ 1 MB cap, JSON objects only,
 leading-dash hook names rejected (would be parsed as a flag), `validate_path` applied
-to path fields.
+to path fields (delegating to `vibe-core/src/path_validation.rs`).
 
-**`worktree_ops.rs`** — a `--` separator precedes all positional path/ref arguments in
+**`vibe-git/src/worktree_ops.rs`** — a `--` separator precedes all positional path/ref arguments in
 git commands, so a branch named `--upload-pack=...` cannot become a git flag.
 
-**`fast_remove.rs`** — trash first; otherwise rename to
+**`vibe-copy/src/fast_remove.rs`** — trash first; otherwise rename to
 `.vibe-trash-<ms>-<token>` and detach an `rm -rf` via a **fixed** `sh` script with the
 path passed as `$1`. The script text is never `format!`-interpolated with user data.
 
@@ -283,7 +294,7 @@ path passed as `$1`. The script text is never `format!`-interpolated with user d
 
 | Tier        | Where                                    | How                                                                 |
 | ----------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| Unit        | inline `#[cfg(test)]` modules (~500+)    | `Fake*` seams; large suites split into sibling files (e.g. `commands/start_tests.rs`, `commands/clean_tests.rs`) |
+| Unit        | inline `#[cfg(test)]` modules (~500+)    | `Fake*` seams; large suites split into sibling files (e.g. `vibe-commands/src/start_tests.rs`, `vibe-commands/src/clean_tests.rs`) |
 | Integration | `rust/crates/vibe/tests/eval_contract.rs`| spawns the **real binary** via `CARGO_BIN_EXE_vibe`, stdout/stderr on separate pipes, asserts exact bytes per stream |
 | E2E         | `packages/e2e/`                          | vitest + node-pty driving the **debug** binary, `VIBE_FORCE_INTERACTIVE=1`, `helpers/pty.ts` |
 
@@ -341,19 +352,20 @@ document the *why* once, in the module).
 **Behaviour-compatibility constraints** (changing these is a user-visible regression,
 not a refactor):
 
-- `fuzzy.rs` — the scoring function must stay exact. Result *ordering* is load-bearing
+- `vibe-core/src/fuzzy.rs` — the scoring function must stay exact. Result *ordering* is load-bearing
   for `vibe jump`; e.g. the `0.5` tail penalty distinguishes near-ties. Do not "clean
   up" the arithmetic.
-- `shell.rs` and the completion output must stay byte-identical to the pre-Rust output.
-  `completion/spec.rs` is the single source of truth, consumed by `completion/fish.rs`
-  and `completion/zsh.rs` — add a flag there, never in the individual generators.
-- `mru.rs` — bounded FIFO with pure sort functions; `sortByMru`'s partition ordering is
+- `vibe-shell/src/shell.rs` and the completion output must stay byte-identical to the pre-Rust output.
+  `vibe-shell/src/completion/spec.rs` is the single source of truth, consumed by
+  `completion/fish.rs` and `completion/zsh.rs` — add a flag there, never in the
+  individual generators.
+- `vibe-config/src/mru.rs` — bounded FIFO with pure sort functions; `sortByMru`'s partition ordering is
   observable in `jump` output.
 
-**`hooks.rs`** — hook stdout is forwarded to **stderr** (stdout belongs to eval), and a
+**`vibe-hooks/src/hooks.rs`** — hook stdout is forwarded to **stderr** (stdout belongs to eval), and a
 failing hook becomes a `HookExecution` warning rather than aborting the command.
 
-**`http.rs`** — `ureq` 3 with `rustls` on the **aws-lc-rs** provider.
+**`vibe-upgrade/src/http.rs`** — `ureq` 3 with `rustls` on the **aws-lc-rs** provider.
 `cargo tree -i ring` must stay empty; a transitive `ring` means something pulled in the
 wrong crypto backend.
 

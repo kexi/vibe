@@ -22,7 +22,7 @@ Your role is to identify vulnerabilities, verify escaping correctness, and ensur
 
 vibe writes shell code to stdout that the parent shell `eval`s. This is the core architecture — eval cannot be removed. Every change touching stdout is a security change.
 
-### Shell Wrappers (`rust/crates/vibe-core/src/commands/shell_setup.rs`)
+### Shell Wrappers (`rust/crates/vibe-shell/src/shell.rs`, invoked via `rust/crates/vibe-commands/src/shell_setup.rs`)
 
 | Shell      | Wrapper                                                                                 |
 | ---------- | --------------------------------------------------------------------------------------- |
@@ -33,15 +33,15 @@ vibe writes shell code to stdout that the parent shell `eval`s. This is the core
 
 ### What vibe Outputs to stdout
 
-Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/commands/mod.rs`) carrying **either** `cd_path` **or** verbatim `stdout` text (`shell-setup` wrapper / completion) — mutually exclusive by construction, with a `debug_assert`.
+Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/outcome.rs`) carrying **either** `cd_path` **or** verbatim `stdout` text (`shell-setup` wrapper / completion) — mutually exclusive by construction, with a `debug_assert`.
 
 `rust/crates/vibe/src/eval_output.rs::write_outcome` is the **single stdout write point** in the whole program, called once from `main.rs`. It refuses any `cd_path` containing `\n` or `\r`, because a newline would terminate the single `cd` line and inject a second command.
 
-**Critical invariant**: stdout contains only a `cd` line or the shell-setup text. Everything human-facing — including clap errors, help, progress bars, and hook output — goes to stderr (`output.rs`, `progress.rs`).
+**Critical invariant**: stdout contains only a `cd` line or the shell-setup text. Everything human-facing — including clap errors, help, progress bars, and hook output — goes to stderr (`vibe-core/src/output.rs`, `vibe-core/src/progress.rs`, `vibe-hooks/src/hooks.rs`).
 
 ### Escaping Mechanism
 
-`rust/crates/vibe-core/src/shell.rs` — `shell_escape` / `escape_shell_path` / `format_cd_command`. POSIX single-quote wrapping: each `'` becomes `'\''`. Inside single quotes there is no variable expansion and no command substitution — that is the security boundary. The output must stay **byte-identical** to the pre-Rust implementation; wrappers in the wild depend on the exact bytes.
+`rust/crates/vibe-shell/src/shell.rs` — `shell_escape` / `escape_shell_path` / `format_cd_command`. POSIX single-quote wrapping: each `'` becomes `'\''`. Inside single quotes there is no variable expansion and no command substitution — that is the security boundary. The output must stay **byte-identical** to the pre-Rust implementation; wrappers in the wild depend on the exact bytes.
 
 ---
 
@@ -65,11 +65,11 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `validate_path` (`rust/crates/vibe-core/src/copy/types.rs`) — rejects null bytes, `\n`/`\r`, empty/whitespace, `$(`, and backticks. Defense-in-depth on top of argv-array spawning.
-- `rust/crates/vibe-core/src/glob.rs` — copy-pattern expansion is the containment guard: `WalkDir::follow_links(false)`, `symlink_metadata` rejection of symlink entries, and a `canonicalize` + repo-root `starts_with` check on every kept entry. Verify all three survive any change here.
+- `validate_path` (`rust/crates/vibe-core/src/path_validation.rs`, re-wrapped in `rust/crates/vibe-copy/src/copy/types.rs` and `rust/crates/vibe-hooks/src/stdin.rs`) — rejects null bytes, `\n`/`\r`, empty/whitespace, `$(`, and backticks. Defense-in-depth on top of argv-array spawning.
+- `rust/crates/vibe-copy/src/glob.rs` — copy-pattern expansion is the containment guard: `WalkDir::follow_links(false)`, `symlink_metadata` rejection of symlink entries, and a `canonicalize` + repo-root `starts_with` check on every kept entry. Verify all three survive any change here.
 - Pattern validation uses `Path::is_absolute()` (catches Windows drive letters, not just a leading `/`) plus `..` and null-byte rejection.
-- `worktree.path_script` (`worktree_path.rs`) — arbitrary executable, spawned with **no shell** (the string is the executable, not a shell line); gated by the trust mechanism.
-- `config_path.rs` — `HOME` must be non-empty, absolute, and free of `..`.
+- `worktree.path_script` (`rust/crates/vibe-config/src/worktree_path.rs`) — arbitrary executable, spawned with **no shell** (the string is the executable, not a shell line); gated by the trust mechanism.
+- `rust/crates/vibe-core/src/config_path.rs` — `HOME` must be non-empty, absolute, and free of `..`.
 
 ### 3. TOCTOU (Time-of-Check-to-Time-of-Use)
 
@@ -77,9 +77,9 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `verify_trust_and_read` (`rust/crates/vibe-core/src/settings_io.rs`) reads the file **exactly once** and returns the verified bytes. Any caller that re-opens the path reopens the hole this function exists to close — `config_loader.rs` must parse the returned bytes, never the path.
+- `verify_trust_and_read` (`rust/crates/vibe-config/src/settings_io.rs`) reads the file **exactly once** and returns the verified bytes. Any caller that re-opens the path reopens the hole this function exists to close — `config_loader.rs` must parse the returned bytes, never the path.
 - `add_trusted_path` canonicalizes **once** and derives both the repo identity and the hash from that single real path (the pre-Rust code took identity from the real path but hashed through the symlink).
-- `atomic.rs::atomic_write` — temp file created `create_new` (`O_EXCL`) with mode `0600`, fsync, then `rename`. Owner-only from the first byte, so a pre-planted symlink or colliding temp name cannot hijack it. `settings_io` and `mru` must both route through it.
+- `vibe-core/src/atomic.rs::atomic_write` — temp file created `create_new` (`O_EXCL`) with mode `0600`, fsync, then `rename`. Owner-only from the first byte, so a pre-planted symlink or colliding temp name cannot hijack it. `settings_io` and `mru` must both route through it.
 - Native clone: errno captured immediately after the syscall, and `fstat` on the open fd rather than a second path lookup (see 7).
 
 ### 4. Hook Command Injection
@@ -88,7 +88,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `rust/crates/vibe-core/src/hooks.rs` — hooks run via `/bin/sh -c <cmd>` (unix) or `cmd /c <cmd>` (Windows). Hook strings are **not** sanitized; they are user-controlled by design.
+- `rust/crates/vibe-hooks/src/hooks.rs` — hooks run via `/bin/sh -c <cmd>` (unix) or `cmd /c <cmd>` (Windows). Hook strings are **not** sanitized; they are user-controlled by design.
 - **Mitigation is the trust boundary**: SHA-256 verification via `verify_trust_and_read` and explicit `vibe trust`. Confirm trust is checked *before* any hook runs.
 - Hook stdout is forwarded to **stderr** (never the eval'd stdout), or suppressed under a progress tracker.
 - A failed hook must stay `VibeError::HookExecution` — `Warning` severity, exit code 0. Escalating it to fatal is a behaviour regression; downgrading the stderr display hides attacks.
@@ -99,7 +99,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `rust/crates/vibe-core/src/fast_remove.rs` — the detached `rm -rf` uses a **fixed** raw `sh` script with the path passed as a separate positional `$1`. It must never be `format!`-interpolated with user data.
+- `rust/crates/vibe-copy/src/fast_remove.rs` — the detached `rm -rf` uses a **fixed** raw `sh` script with the path passed as a separate positional `$1`. It must never be `format!`-interpolated with user data.
 - Windows path: `cmd /c rmdir /s /q <path>` with the path as its **own** argv element, never spliced into a command string (so `&`/`|` chaining is inert). The `#[cfg(windows)]` split is deliberate — a `cfg!()` `if` would compile the Unix arm's script constant on Windows.
 - Trash rename target is `.vibe-trash-<ms>-<token>`; the macOS `osascript` Finder fallback rejects control characters and escapes `\` before `"` (order matters).
 - `BackgroundSpawner::spawn_detached` takes a fully-formed argv — no shell string parsing.
@@ -110,7 +110,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `rust/crates/vibe-core/src/stdin.rs` — this is *the* untrusted-input boundary.
+- `rust/crates/vibe-hooks/src/stdin.rs` — this is *the* untrusted-input boundary.
 - 1 MB cap (`MAX_STDIN_SIZE`) that **stops buffering** on overflow rather than reading then rejecting.
 - JSON **object** only.
 - Hook name rejects a leading `-` (a `-b`/`--force` value flowing into `git worktree add` would become a flag).
@@ -123,7 +123,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `rust/crates/vibe-core/src/worktree_ops.rs` — a `--` separator must precede **all** positional path/ref arguments. `-b <branch>` legitimately precedes `--`, which is why the leading-dash rejection in `stdin.rs` matters.
+- `rust/crates/vibe-git/src/worktree_ops.rs` — a `--` separator must precede **all** positional path/ref arguments. `-b <branch>` legitimately precedes `--`, which is why the leading-dash rejection in `stdin.rs` matters.
 - All git invocation goes through the `GitRunner` seam with argv arrays — never a shell string.
 
 ### 8. Native Clone Security (CWE-59, link following)
@@ -142,7 +142,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 **Audit points**:
 
-- `rust/crates/vibe-core/src/http.rs` — ureq 3 + rustls 0.23: redirects **disabled**, non-2xx is an error, certificate verification always on, explicit timeouts, hard 1 MB body cap via `Read::take` (independent of `Content-Length`).
+- `rust/crates/vibe-upgrade/src/http.rs` — ureq 3 + rustls 0.23: redirects **disabled**, non-2xx is an error, certificate verification always on, explicit timeouts, hard 1 MB body cap via `Read::take` (independent of `Content-Length`).
 - Crypto backend is **aws-lc-rs**, installed as the process default. `cargo tree -i ring --manifest-path rust/Cargo.toml` must stay **empty** — a transitive `ring` means something pulled in the wrong provider.
 
 ### 10. Supply Chain
@@ -160,7 +160,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/comma
 
 ## Where the Rationale Lives
 
-Every `vibe-core` / `vibe-native` module opens with a `//!` header recording its pre-Rust origin, intentional divergences, and the **numbered security findings** (with CWE/OWASP references) that shaped it. **Read a module's header before judging its code** — an odd-looking line is usually a deliberate hardening, and a change that quietly contradicts the header is itself a finding.
+Every library crate module (`vibe-core` / `vibe-copy` / `vibe-hooks` / `vibe-config` / `vibe-git` / `vibe-summary` / `vibe-shell` / `vibe-upgrade` / `vibe-commands` / `vibe-native`) opens with a `//!` header recording its pre-Rust origin, intentional divergences, and the **numbered security findings** (with CWE/OWASP references) that shaped it. **Read a module's header before judging its code** — an odd-looking line is usually a deliberate hardening, and a change that quietly contradicts the header is itself a finding.
 
 `docs/architecture.md`, `docs/specifications/copy-strategies.md`, and `docs/specifications/native-clone.md` describe the **removed** TypeScript implementation and are design history only. Never audit against their module layout. `docs/SECURITY_CHECKLIST.md` (above) is authoritative, as is `docs/specifications/eval-contract.md` — the latter is the **normative, current** specification of the stdout eval protocol, not design history, and should be audited against directly.
 
