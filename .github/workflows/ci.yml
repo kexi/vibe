@@ -133,13 +133,14 @@ jobs:
   # The Windows-only coverage the other jobs structurally cannot provide, in two
   # parts:
   #
-  # 1. The whole vibe-core unit suite. Its `#[cfg(windows)]`-only tests
-  #    (path-prefix validation, the Windows profile locations, the fast-remove
-  #    argv) are compiled AND run nowhere else — on linux/macos they are cfg'd
-  #    out entirely, so a break in them would otherwise reach a release. The rest
-  #    of the crate runs here too now that its fixtures are platform-portable
-  #    (#570); shared tests with internal `cfg(windows)` assertion branches are
-  #    only actually exercised by this job.
+  # 1. All library crate unit suites (`--workspace --exclude vibe`). Their
+  #    `#[cfg(windows)]`-only tests (path-prefix validation, the Windows profile
+  #    locations, the fast-remove argv) are compiled AND run nowhere else — on
+  #    linux/macos they are cfg'd out entirely, so a break in them would
+  #    otherwise reach a release. All library crates run here too now that their
+  #    fixtures are platform-portable (#570); shared tests with internal
+  #    `cfg(windows)` assertion branches are only actually exercised by this
+  #    job.
   # 2. The PowerShell wrapper round-trip: rust-linux/rust-macos run the pwsh leg
   #    on Unix pwsh, which cannot exercise Windows path semantics, vibe.exe
   #    resolution, or `& vibe.exe ... @args` splatting where PowerShell users
@@ -164,10 +165,10 @@ jobs:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-toolchain
-      # The whole crate runs: its fixtures are platform-portable as of #570, so
-      # there is nothing left to scope around.
-      - name: vibe-core unit tests
-        run: cargo test --manifest-path rust/Cargo.toml -p vibe-core
+      # All library crates run: their fixtures are platform-portable as of #570,
+      # so there is nothing left to scope around.
+      - name: Rust library unit tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --exclude vibe
       - name: Wrapper round-trip test (Windows-native pwsh)
         env:
           VIBE_REQUIRE_SHELLS: pwsh

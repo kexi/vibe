@@ -23,8 +23,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 // Repo root: packages/npm/test -> ../../..
@@ -105,16 +104,35 @@ describe("unregistered platform dir guard", () => {
 });
 
 describe(".bmp.yml non-platform target registration", () => {
-  it("registers the root package.json and the three Rust crates, but not vibe-native", () => {
+  it("registers the root package.json and the Cargo workspace manifest, not individual crates", () => {
     // Root package.json is registered as its own `files:` key (indented under
-    // `files:`), distinct from the `packages/.../package.json:` entries — the
-    // `\.` after `package` rules out the `packages/...` lines.
+    // `files:`), distinct from the `packages/.../package.json:` entries.
     expect(bmpYml).toMatch(/^\s*package\.json:/m);
-    expect(bmpYml).toContain("rust/crates/vibe/Cargo.toml:");
-    expect(bmpYml).toContain("rust/crates/vibe-core/Cargo.toml:");
-    expect(bmpYml).toContain("rust/crates/vibe-test-support/Cargo.toml:");
+    expect(bmpYml).toContain('rust/Cargo.toml: "[workspace.package]\\nversion = \\"%.%.%\\""');
+    // Match registered YAML target keys only (comments explain the layout).
+    expect(bmpYml).not.toMatch(/^\s*rust\/crates\//m);
     // vibe-native carries an independent version and must NOT be synced.
-    expect(bmpYml).not.toContain("rust/crates/vibe-native");
+    expect(bmpYml).not.toMatch(/^[^#\n]*vibe-native/m);
+  });
+
+  it("every crate under rust/crates/* except vibe-native inherits version.workspace = true", () => {
+    const cratesDir = join(REPO_ROOT, "rust", "crates");
+    const crates = readdirSync(cratesDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .filter((e) => existsSync(join(cratesDir, e.name, "Cargo.toml")));
+    expect(crates.length).toBeGreaterThan(0);
+
+    for (const crate of crates) {
+      const rel = `rust/crates/${crate.name}/Cargo.toml`;
+      const manifest = readRepoFile(rel);
+      if (crate.name === "vibe-native") {
+        expect(manifest, rel).toMatch(/^version = "/m);
+        expect(manifest, rel).not.toMatch(/^version\.workspace = true$/m);
+      } else {
+        expect(manifest, rel).toMatch(/^version\.workspace = true$/m);
+        expect(manifest, rel).not.toMatch(/^version = /m);
+      }
+    }
   });
 });
 
@@ -124,8 +142,9 @@ describe("version coherence (drift visible in PR CI)", () => {
     expect(match).not.toBeNull();
     const version = match![1];
 
-    // Root + inner npm package + every platform package.
+    // Root + inner npm package + every platform package + Cargo workspace package.
     expect(readRepoJson<{ version: string }>("package.json").version).toBe(version);
+    expect(readRepoFile("rust/Cargo.toml")).toContain(`[workspace.package]\nversion = "${version}"`);
     expect(readRepoJson<{ version: string }>("packages/npm/package.json").version).toBe(version);
     for (const p of PLATFORMS) {
       expect(readRepoJson<{ version: string }>(`packages/${p}/package.json`).version).toBe(version);

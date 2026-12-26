@@ -9,13 +9,12 @@
 //! path) are passed in via [`UpgradeEnv`] so the command is fully testable
 //! offline. No `cd` is produced.
 
-use crate::commands::shell_setup::{detect_shell, ShellName};
 use crate::commands::Outcome;
 use crate::error::{Result, VibeError};
 use crate::http::{HttpClient, MAX_RESPONSE_SIZE};
 use crate::io::Io;
 use crate::output::{log, verbose_log, warn_log, OutputOptions};
-use crate::shell::EvalDialect;
+use crate::shell::{detect_shell, EvalDialect, ShellName};
 use crate::upgrade_meta::{
     detect_install_method, is_homebrew_path, is_npm_path, latest_version_from_meta, parse_semver,
     upgrade_command,

@@ -24,13 +24,22 @@
 //! record on its own (`git::split_nul` → `GitPathRecord`), so it is driven by the
 //! actual bytes rather than by looking for U+FFFD in an already-lossy string.
 
-use crate::config::VibeConfig;
 use crate::error::Result;
 use crate::git::{list_modified_files, list_untracked_files, GitPathRecord, GitRunner};
 use crate::io::Io;
 use crate::output::{sanitize_for_display, warn_log};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+
+/// Config flags governing git-derived copy candidates (`[copy] untracked` / `modified`).
+///
+/// Decoupled from `VibeConfig` so the copy subsystem does not depend on config
+/// deserialization or TOML/serde schemas.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GitCopyConfig {
+    pub untracked: Option<bool>,
+    pub modified: Option<bool>,
+}
 
 /// Whether git-derived candidates are wanted, after CLI-over-config resolution.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -53,14 +62,13 @@ impl GitCopySelection {
 /// one leaves the config value alone. `--no-copy` is handled by the caller,
 /// which never asks for a selection at all.
 pub fn resolve_selection(
-    config: Option<&VibeConfig>,
+    configured: GitCopyConfig,
     cli_untracked: bool,
     cli_modified: bool,
 ) -> GitCopySelection {
-    let copy = config.and_then(|c| c.copy.as_ref());
     GitCopySelection {
-        untracked: cli_untracked || copy.and_then(|c| c.untracked).unwrap_or(false),
-        modified: cli_modified || copy.and_then(|c| c.modified).unwrap_or(false),
+        untracked: cli_untracked || configured.untracked.unwrap_or(false),
+        modified: cli_modified || configured.modified.unwrap_or(false),
     }
 }
 
@@ -200,7 +208,6 @@ pub fn collect_git_copy_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::CopyConfig;
     use crate::error::VibeError;
     use crate::io::FakeIo;
     use std::cell::RefCell;
@@ -262,14 +269,10 @@ mod tests {
         }
     }
 
-    fn config(untracked: Option<bool>, modified: Option<bool>) -> VibeConfig {
-        VibeConfig {
-            copy: Some(CopyConfig {
-                untracked,
-                modified,
-                ..Default::default()
-            }),
-            ..Default::default()
+    fn config(untracked: Option<bool>, modified: Option<bool>) -> GitCopyConfig {
+        GitCopyConfig {
+            untracked,
+            modified,
         }
     }
 
@@ -278,25 +281,25 @@ mod tests {
     #[test]
     fn both_sources_default_to_off() {
         assert_eq!(
-            resolve_selection(None, false, false),
+            resolve_selection(GitCopyConfig::default(), false, false),
             GitCopySelection {
                 untracked: false,
                 modified: false
             }
         );
-        assert!(resolve_selection(None, false, false).is_empty());
+        assert!(resolve_selection(GitCopyConfig::default(), false, false).is_empty());
     }
 
     #[test]
     fn config_enables_each_source_independently() {
-        let sel = resolve_selection(Some(&config(Some(true), Some(false))), false, false);
+        let sel = resolve_selection(config(Some(true), Some(false)), false, false);
         assert!(sel.untracked);
         assert!(!sel.modified);
     }
 
     #[test]
     fn cli_flag_turns_a_source_on_despite_config_false() {
-        let sel = resolve_selection(Some(&config(Some(false), Some(false))), true, false);
+        let sel = resolve_selection(config(Some(false), Some(false)), true, false);
         assert!(sel.untracked, "--copy-untracked must override config false");
         assert!(!sel.modified);
     }

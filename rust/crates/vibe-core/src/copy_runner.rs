@@ -8,7 +8,6 @@
 //! FIRST error like `Promise.all`. Per-FILE errors are caught + warned without
 //! failing the whole op (TS parity for `copyFiles`).
 
-use crate::config::VibeConfig;
 use crate::copy::strategies::CopyExecutor;
 use crate::copy::symlink::{normalize_relative, without_symlinked, SymlinkedPaths};
 use crate::glob::{expand_copy_patterns, expand_directory_patterns};
@@ -21,12 +20,12 @@ use std::sync::Mutex;
 const DEFAULT_COPY_CONCURRENCY: i64 = 4;
 const MAX_COPY_CONCURRENCY: i64 = 32;
 
-/// Resolve copy concurrency: `VIBE_COPY_CONCURRENCY` env → `config.copy.concurrency`
-/// → default 4, clamped to 1..=32.
+/// Resolve copy concurrency: `VIBE_COPY_CONCURRENCY` env → configured
+/// concurrency (`copy.concurrency`) → default 4, clamped to 1..=32.
 ///
-/// An invalid env value warns and uses the DEFAULT (not the config value),
+/// An invalid env value warns and uses the DEFAULT (not the configured value),
 /// matching the TS `resolveCopyConcurrency`.
-pub fn resolve_copy_concurrency(io: &impl Io, config: Option<&VibeConfig>) -> usize {
+pub fn resolve_copy_concurrency(io: &impl Io, configured: Option<i64>) -> usize {
     if let Some(raw) = io.env("VIBE_COPY_CONCURRENCY") {
         match raw.trim().parse::<i64>() {
             Ok(n) if (1..=MAX_COPY_CONCURRENCY).contains(&n) => return n as usize,
@@ -42,10 +41,7 @@ pub fn resolve_copy_concurrency(io: &impl Io, config: Option<&VibeConfig>) -> us
         }
     }
 
-    let config_value = config
-        .and_then(|c| c.copy.as_ref())
-        .and_then(|c| c.concurrency);
-    if let Some(n) = config_value {
+    if let Some(n) = configured {
         return n.clamp(1, MAX_COPY_CONCURRENCY) as usize;
     }
 
@@ -367,7 +363,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::CopyConfig;
     use crate::copy::strategies::FakeCopyExecutor;
     use crate::copy::types::{CopyError, CopyStrategyKind};
     use crate::io::FakeIo;
@@ -378,45 +373,26 @@ mod tests {
         items.iter().map(|s| s.to_string()).collect()
     }
 
-    fn config_with_concurrency(n: i64) -> VibeConfig {
-        VibeConfig {
-            copy: Some(CopyConfig {
-                concurrency: Some(n),
-                ..Default::default()
-            }),
-            ..Default::default()
-        }
-    }
-
     // --- resolve_copy_concurrency precedence ---
 
     #[test]
     fn env_overrides_config() {
         let io = FakeIo::new().with_env("VIBE_COPY_CONCURRENCY", "16");
-        assert_eq!(
-            resolve_copy_concurrency(&io, Some(&config_with_concurrency(8))),
-            16
-        );
+        assert_eq!(resolve_copy_concurrency(&io, Some(8)), 16);
     }
 
     #[test]
     fn invalid_env_warns_and_uses_default_not_config() {
         let io = FakeIo::new().with_env("VIBE_COPY_CONCURRENCY", "999");
         // Invalid env → DEFAULT (4), NOT the config value (8).
-        assert_eq!(
-            resolve_copy_concurrency(&io, Some(&config_with_concurrency(8))),
-            4
-        );
+        assert_eq!(resolve_copy_concurrency(&io, Some(8)), 4);
         assert!(io.stderr_text().contains("Invalid VIBE_COPY_CONCURRENCY"));
     }
 
     #[test]
     fn config_used_when_no_env() {
         let io = FakeIo::new();
-        assert_eq!(
-            resolve_copy_concurrency(&io, Some(&config_with_concurrency(7))),
-            7
-        );
+        assert_eq!(resolve_copy_concurrency(&io, Some(7)), 7);
     }
 
     #[test]

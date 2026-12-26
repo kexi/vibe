@@ -129,12 +129,10 @@ pub fn read_worktree_hook_path(io: &impl Io, reader: &impl StdinReader) -> Optio
 /// Validate a path from untrusted stdin: reject null/newline(`\n`/`\r`)/empty/
 /// shell command-substitution (`$(`/backtick).
 ///
-/// Delegates to the SINGLE authoritative check [`crate::copy::validate_path`] so
-/// the copy boundary and this stdin boundary can never diverge; we only adapt
-/// the error type (copy's `CopyError` → this boundary's `String`), preserving
-/// the identical rejection messages.
+/// Delegates to the SINGLE authoritative check [`crate::path_validation::validate_path`]
+/// so the copy boundary and this stdin boundary can never diverge.
 pub fn validate_path(path: &str) -> Result<(), String> {
-    crate::copy::validate_path(path).map_err(|e| e.to_string())
+    crate::path_validation::validate_path(path)
 }
 
 #[cfg(any(test, feature = "test-util"))]
@@ -301,15 +299,18 @@ mod tests {
     }
 
     // Guard the dedup: this stdin boundary must stay byte-for-byte identical to
-    // the authoritative copy `validate_path` (it now delegates to it).
+    // the authoritative `path_validation::validate_path` and `copy::validate_path`.
     #[test]
     fn validate_path_messages_match_copy_authority() {
         for bad in ["/a\0b", "/a\nb", "/a\rb", "   ", "/a`id`", "/$(whoami)"] {
             let here = validate_path(bad).unwrap_err();
+            let core = crate::path_validation::validate_path(bad).unwrap_err();
             let copy = crate::copy::validate_path(bad).unwrap_err().to_string();
-            assert_eq!(here, copy, "divergence for input {bad:?}");
+            assert_eq!(here, core, "core divergence for input {bad:?}");
+            assert_eq!(here, copy, "copy divergence for input {bad:?}");
         }
         assert!(validate_path("/ok/path").is_ok());
+        assert!(crate::path_validation::validate_path("/ok/path").is_ok());
         assert!(crate::copy::validate_path("/ok/path").is_ok());
     }
 }

@@ -6,8 +6,8 @@
 //! exits 1 only on a stale finding and stays visible under `--quiet`.
 
 use super::*;
-use crate::commands::shell_setup::shell_function;
 use crate::io::FakeIo;
+use crate::shell::shell_function;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use vibe_test_support::{fake_root, fake_root_str, to_slash};
