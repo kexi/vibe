@@ -7,8 +7,8 @@
 //! error, certificate verification always on (rustls + aws-lc-rs), explicit
 //! timeouts, and a hard 1 MB body cap applied via `Read::take`.
 
-use crate::error::{Result, VibeError};
 use std::time::Duration;
+use vibe_core::error::{Result, VibeError};
 
 /// Body size cap for upgrade responses (1 MB). The JSR meta.json is tiny; this
 /// defends against a malicious/oversized response regardless of Content-Length.
@@ -125,8 +125,8 @@ pub use fake::FakeHttpClient;
 #[cfg(any(test, feature = "test-util"))]
 mod fake {
     use super::{HttpClient, HttpResponse};
-    use crate::error::{Result, VibeError};
     use std::time::Duration;
+    use vibe_core::error::{Result, VibeError};
 
     /// A canned-response [`HttpClient`] for tests.
     pub struct FakeHttpClient {

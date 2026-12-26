@@ -6,12 +6,12 @@
 //! piece is emitted via `console.log` in the TS (one trailing newline each); the
 //! [`Outcome::stdout`] string reproduces that exactly.
 
-use crate::commands::Outcome;
-use crate::completion::{generate_fish_completion, generate_zsh_completion};
-use crate::error::{Result, VibeError};
-use crate::io::Io;
-use crate::output::{verbose_log, OutputOptions};
-use crate::shell::{detect_shell, shell_function, ShellName};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
+use vibe_core::output::{verbose_log, OutputOptions};
+use vibe_core::Outcome;
+use vibe_shell::completion::{generate_fish_completion, generate_zsh_completion};
+use vibe_shell::shell::{detect_shell, shell_function, ShellName};
 
 /// The completion generator for a shell, if `--with-completion` is supported.
 fn completion_generator(shell: ShellName) -> Option<fn() -> String> {
@@ -79,7 +79,7 @@ pub fn shell_setup_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
 
     #[test]
     fn prints_bash_wrapper_function() {

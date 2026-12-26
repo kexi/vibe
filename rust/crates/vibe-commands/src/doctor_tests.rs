@@ -6,10 +6,10 @@
 //! exits 1 only on a stale finding and stays visible under `--quiet`.
 
 use super::*;
-use crate::io::FakeIo;
-use crate::shell::shell_function;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
+use vibe_core::io::FakeIo;
+use vibe_shell::shell::shell_function;
 use vibe_test_support::{fake_root, fake_root_str, to_slash};
 
 /// The pre-2.2.0 wrapper texts, recovered from git history (the commit before

@@ -1,19 +1,19 @@
 //! Tests for `clean_command`, driven by fakes (no real git/sh/fs removal).
 
 use super::*;
-use crate::clock::{FakeClock, FakeRandom};
-use crate::copy::native::FakeNative;
-use crate::error::VibeError;
-use crate::fast_remove::FakeBackgroundSpawner;
-use crate::git::RepoInfo;
-use crate::hooks::FakeHookRunner;
-use crate::io::FakeIo;
-use crate::progress::NullTracker;
-use crate::settings::VibeSettings;
-use crate::settings_io::save_user_settings;
-use crate::stdin::FakeStdin;
-use crate::timestamp::LocalTime;
 use std::cell::RefCell;
+use vibe_core::clock::{FakeClock, FakeRandom};
+use vibe_core::copy::native::FakeNative;
+use vibe_core::error::VibeError;
+use vibe_core::fast_remove::FakeBackgroundSpawner;
+use vibe_core::git::RepoInfo;
+use vibe_core::hooks::FakeHookRunner;
+use vibe_core::io::FakeIo;
+use vibe_core::progress::NullTracker;
+use vibe_core::settings::VibeSettings;
+use vibe_core::settings_io::save_user_settings;
+use vibe_core::stdin::FakeStdin;
+use vibe_core::timestamp::LocalTime;
 use vibe_test_support::{fake_root_str, Fixture};
 
 const V: &str = "1.8.1+test";
@@ -670,9 +670,9 @@ fn trusted_clean_config(
     wt_path: &str,
     delete_branch: bool,
 ) -> (FakeIo, CleanTrustResolver) {
-    use crate::hash::hash_content;
-    use crate::settings::{AllowEntry, RepoId};
     use std::collections::HashMap;
+    use vibe_core::hash::hash_content;
+    use vibe_core::settings::{AllowEntry, RepoId};
 
     let content = format!("[clean]\ndelete_branch = {delete_branch}\n");
     std::fs::write(std::path::Path::new(wt_path).join(".vibe.toml"), &content).unwrap();
@@ -715,7 +715,7 @@ impl RepoResolver for CleanTrustResolver {
         self.repos.get(path).cloned()
     }
     fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-        crate::hash::hash_file(path).map_err(|e| e.to_string())
+        vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
     }
 }
 
@@ -867,9 +867,9 @@ fn already_removed_worktree_cds_to_main() {
 
 #[test]
 fn pre_clean_runs_in_worktree_post_clean_in_main() {
-    use crate::hash::hash_content;
-    use crate::settings::{AllowEntry, RepoId};
     use std::collections::HashMap;
+    use vibe_core::hash::hash_content;
+    use vibe_core::settings::{AllowEntry, RepoId};
 
     let fx = Fixture::new();
     let wt = fx.mkdir("wt-feat");
@@ -909,7 +909,7 @@ fn pre_clean_runs_in_worktree_post_clean_in_main() {
             self.repos.get(path).cloned()
         }
         fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-            crate::hash::hash_file(path).map_err(|e| e.to_string())
+            vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
         }
     }
     let resolver = TrustResolver { repos };
@@ -956,16 +956,16 @@ impl RepoResolver for TrustResolver {
         self.repos.get(path).cloned()
     }
     fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-        crate::hash::hash_file(path).map_err(|e| e.to_string())
+        vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
     }
 }
 
 /// A worktree directory holding a TRUSTED `.vibe.toml` with `content`.
 /// Returns (fixture, io, resolver, worktree path).
 fn trusted_worktree_config(content: &str) -> (Fixture, FakeIo, TrustResolver, String) {
-    use crate::hash::hash_content;
-    use crate::settings::{AllowEntry, RepoId};
     use std::collections::HashMap;
+    use vibe_core::hash::hash_content;
+    use vibe_core::settings::{AllowEntry, RepoId};
 
     let fx = Fixture::new();
     let wt = fx.mkdir("wt-feat");

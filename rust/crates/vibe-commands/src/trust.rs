@@ -6,16 +6,16 @@
 //! output goes to stderr; the command produces no `cd`, so it returns
 //! [`Outcome::none`].
 
-use crate::commands::Outcome;
-use crate::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
-use crate::error::{Result, VibeError};
-use crate::git::{get_repo_root, GitRunner};
-use crate::io::Io;
-use crate::output::{error_log, log, success_log, OutputOptions};
-use crate::repo_info::get_repo_info_from_path;
-use crate::settings::RepoResolver;
-use crate::settings_io::{add_trusted_path, get_settings_path};
 use std::path::Path;
+use vibe_core::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{get_repo_root, GitRunner};
+use vibe_core::io::Io;
+use vibe_core::output::{error_log, log, success_log, OutputOptions};
+use vibe_core::repo_info::get_repo_info_from_path;
+use vibe_core::settings::RepoResolver;
+use vibe_core::settings_io::{add_trusted_path, get_settings_path};
+use vibe_core::Outcome;
 
 /// Run `vibe trust`.
 ///
@@ -43,7 +43,7 @@ pub fn trust_command(
         return Err(silent_exit());
     }
 
-    let mut trusted: Vec<(String, Option<crate::git::RepoInfo>)> = Vec::new();
+    let mut trusted: Vec<(String, Option<vibe_core::git::RepoInfo>)> = Vec::new();
     let mut errors: Vec<(String, String)> = Vec::new();
 
     for (exists, path, label) in [
@@ -124,9 +124,9 @@ fn error_message(e: &VibeError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
     use std::cell::RefCell;
     use std::collections::HashMap;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";
@@ -189,11 +189,11 @@ mod tests {
             self.repos.get(&key).cloned()
         }
         fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-            crate::hash::hash_file(path).map_err(|e| e.to_string())
+            vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
         }
     }
 
-    use crate::git::RepoInfo;
+    use vibe_core::git::RepoInfo;
 
     fn register(
         repos: &mut HashMap<String, RepoInfo>,
@@ -251,7 +251,7 @@ mod tests {
         // `log` call). Paths are the JOINED (non-canonical) repo_root + file.
         let base_str = repo.join(".vibe.toml").to_string_lossy().into_owned();
         let local_str = repo.join(".vibe.local.toml").to_string_lossy().into_owned();
-        let settings_path = crate::settings_io::get_settings_path(fx.path().to_str().unwrap())
+        let settings_path = vibe_core::settings_io::get_settings_path(fx.path().to_str().unwrap())
             .unwrap()
             .to_string_lossy()
             .into_owned();
@@ -273,7 +273,7 @@ mod tests {
         );
 
         // Both entries persisted.
-        let loaded = crate::settings_io::load_user_settings(&io, &resolver, V).unwrap();
+        let loaded = vibe_core::settings_io::load_user_settings(&io, &resolver, V).unwrap();
         assert_eq!(loaded.permissions.allow.len(), 2);
     }
 

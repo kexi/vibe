@@ -8,25 +8,20 @@
 //! sorted by MRU with a trailing Cancel. No match falls through to the
 //! `start`-create path (a Phase-4 hook).
 
-use crate::commands::{Outcome, StartCommand};
-use crate::error::{Result, VibeError};
-use crate::fuzzy::{fuzzy_match, FUZZY_MATCH_MIN_LENGTH};
-use crate::git::{get_worktree_list, GitRunner, Worktree};
-use crate::io::Io;
-use crate::mru::{load_mru_data, record_mru_entry, sort_by_mru, HasPath, MruEntry};
-use crate::output::{log, sanitize_for_display, verbose_log, OutputOptions};
-use crate::prompt::Prompt;
+use crate::StartCommand;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::fuzzy::{fuzzy_match, FUZZY_MATCH_MIN_LENGTH};
+use vibe_core::git::{get_worktree_list, GitRunner, Worktree};
+use vibe_core::io::Io;
+use vibe_core::mru::{load_mru_data, record_mru_entry, sort_by_mru, HasPath, MruEntry};
+use vibe_core::output::{log, sanitize_for_display, verbose_log, OutputOptions};
+use vibe_core::prompt::Prompt;
+use vibe_core::Outcome;
 
 /// Branch-name prefix marking auto-generated scratch worktrees.
 pub const SCRATCH_PREFIX: &str = "scratch/";
 
 const WORD_BOUNDARY_CHARS: [char; 3] = ['/', '-', '_'];
-
-impl HasPath for Worktree {
-    fn path(&self) -> &str {
-        &self.path
-    }
-}
 
 /// A worktree that is checked out on a branch.
 ///
@@ -39,7 +34,7 @@ impl HasPath for Worktree {
 /// preserves a literal newline (or any control character) inside a path, and a
 /// branch name can carry one too, so every *display* site — prompt labels and
 /// verbose diagnostics — runs the value through
-/// [`sanitize_for_display`](crate::output::sanitize_for_display), matching what
+/// [`sanitize_for_display`](vibe_core::output::sanitize_for_display), matching what
 /// `list` does. Sanitizing at the struct instead would corrupt the `cd` target
 /// and the MRU key, which must stay byte-exact to actually work.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -363,9 +358,9 @@ fn is_word_boundary_match(branch: &str, search: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::UnimplementedStart;
-    use crate::io::FakeIo;
+    use crate::UnimplementedStart;
     use std::cell::RefCell;
+    use vibe_core::io::FakeIo;
 
     /// Git returning a fixed worktree-list porcelain.
     struct ListGit {
@@ -721,8 +716,12 @@ mod tests {
 
         // Derive the expected score-desc ordering from the scorer itself, so the
         // test asserts the ORDERING property without hardcoding which fixture wins.
-        let score_a = crate::fuzzy::fuzzy_match(branch_a, "abc").unwrap().score;
-        let score_b = crate::fuzzy::fuzzy_match(branch_b, "abc").unwrap().score;
+        let score_a = vibe_core::fuzzy::fuzzy_match(branch_a, "abc")
+            .unwrap()
+            .score;
+        let score_b = vibe_core::fuzzy::fuzzy_match(branch_b, "abc")
+            .unwrap()
+            .score;
         assert_ne!(score_a, score_b, "fixture needs distinct scores");
         let expected_top_path = if score_a > score_b { path_a } else { path_b };
 
@@ -760,7 +759,7 @@ mod tests {
         assert_eq!(outcome, Outcome::cd("/wt/login"));
 
         // The MRU file now records the jumped worktree at the injected timestamp.
-        let entries = crate::mru::load_mru_data(&io);
+        let entries = vibe_core::mru::load_mru_data(&io);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].path, "/wt/login");
         assert_eq!(entries[0].branch, "feat/login-page");
@@ -775,8 +774,8 @@ mod tests {
         let fx = vibe_test_support::Fixture::new();
         let io = FakeIo::new().with_env("HOME", fx.path().to_str().unwrap());
         // Record /wt/a first (older), then /wt/b (newer) → b is most-recent.
-        crate::mru::record_mru_entry(&io, "feat/login", "/wt/a", 100).unwrap();
-        crate::mru::record_mru_entry(&io, "fix/login", "/wt/b", 200).unwrap();
+        vibe_core::mru::record_mru_entry(&io, "feat/login", "/wt/a", 100).unwrap();
+        vibe_core::mru::record_mru_entry(&io, "fix/login", "/wt/b", 200).unwrap();
 
         let git = ListGit {
             porcelain: porcelain(&[("/wt/a", "feat/login"), ("/wt/b", "fix/login")]),
@@ -816,7 +815,7 @@ mod tests {
         assert_eq!(outcome, Outcome::none());
         assert!(io.stderr_text().contains("Cancelled"));
         // Cancel records no MRU entry.
-        assert!(crate::mru::load_mru_data(&io).is_empty());
+        assert!(vibe_core::mru::load_mru_data(&io).is_empty());
     }
 
     /// NUL-framed porcelain, as `git worktree list --porcelain -z` emits it.

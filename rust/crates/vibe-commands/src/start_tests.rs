@@ -1,18 +1,18 @@
 //! Tests for `start_command`, driven entirely by fakes (no real git/cp/sh).
 
 use super::*;
-use crate::copy::strategies::FakeCopyExecutor;
-use crate::copy::symlink::FakeSymlinkCreator;
-use crate::copy::types::CopyStrategyKind;
-use crate::error::VibeError;
-use crate::git::RepoInfo;
-use crate::hooks::FakeHookRunner;
-use crate::io::FakeIo;
-use crate::progress::{RecordingTracker, TrackerEvent};
-use crate::stdin::FakeStdin;
-use crate::worktree_path::ScriptOutput;
 use std::cell::RefCell;
 use std::sync::LazyLock;
+use vibe_core::copy::strategies::FakeCopyExecutor;
+use vibe_core::copy::symlink::FakeSymlinkCreator;
+use vibe_core::copy::types::CopyStrategyKind;
+use vibe_core::error::VibeError;
+use vibe_core::git::RepoInfo;
+use vibe_core::hooks::FakeHookRunner;
+use vibe_core::io::FakeIo;
+use vibe_core::progress::{RecordingTracker, TrackerEvent};
+use vibe_core::stdin::FakeStdin;
+use vibe_core::worktree_path::ScriptOutput;
 use vibe_test_support::{fake_root_str, to_slash, Fixture};
 
 const V: &str = "1.8.1+test";
@@ -849,10 +849,10 @@ fn trusted_config_repo() -> (Fixture, FakeIo, TrustResolver, String) {
 }
 
 fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustResolver, String) {
-    use crate::hash::hash_content;
-    use crate::settings::{AllowEntry, RepoId, VibeSettings};
-    use crate::settings_io::save_user_settings;
     use std::collections::HashMap;
+    use vibe_core::hash::hash_content;
+    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_core::settings_io::save_user_settings;
 
     let fx = Fixture::new();
     let repo = fx.mkdir("repo");
@@ -893,10 +893,10 @@ fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustRes
 }
 
 fn trusted_repo_with_submodule_config() -> (Fixture, FakeIo, TrustResolver, String) {
-    use crate::hash::hash_content;
-    use crate::settings::{AllowEntry, RepoId, VibeSettings};
-    use crate::settings_io::save_user_settings;
     use std::collections::HashMap;
+    use vibe_core::hash::hash_content;
+    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_core::settings_io::save_user_settings;
 
     let fx = Fixture::new();
     let repo_raw = fx.mkdir("repo");
@@ -1017,7 +1017,7 @@ impl RepoResolver for TrustResolver {
         self.repos.get(path).cloned()
     }
     fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-        crate::hash::hash_file(path).map_err(|e| e.to_string())
+        vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
     }
 }
 
@@ -1258,13 +1258,13 @@ struct FileWritingHooks {
     calls: RefCell<Vec<String>>,
 }
 
-impl crate::hooks::HookRunner for FileWritingHooks {
+impl vibe_core::hooks::HookRunner for FileWritingHooks {
     fn run_hook(
         &self,
         cmd: &str,
         _cwd: &str,
         _env: &[(&str, &str)],
-    ) -> Result<crate::hooks::HookOutput> {
+    ) -> Result<vibe_core::hooks::HookOutput> {
         self.calls.borrow_mut().push(cmd.to_string());
         for (rel, contents) in &self.writes {
             let path = std::path::Path::new(&self.repo_root).join(rel);
@@ -1273,7 +1273,7 @@ impl crate::hooks::HookRunner for FileWritingHooks {
             }
             std::fs::write(&path, contents).unwrap();
         }
-        Ok(crate::hooks::HookOutput {
+        Ok(vibe_core::hooks::HookOutput {
             code: 0,
             stdout: String::new(),
             stderr: String::new(),

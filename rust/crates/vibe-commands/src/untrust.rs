@@ -4,15 +4,15 @@
 //! files under the repo root and removes each that exists, reporting the result
 //! to stderr. Produces no `cd` → [`Outcome::none`].
 
-use crate::commands::Outcome;
-use crate::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
-use crate::error::{Result, VibeError};
-use crate::git::{get_repo_root, GitRunner};
-use crate::io::Io;
-use crate::output::{error_log, log, success_log, OutputOptions};
-use crate::settings::RepoResolver;
-use crate::settings_io::{get_settings_path, remove_trusted_path};
 use std::path::Path;
+use vibe_core::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{get_repo_root, GitRunner};
+use vibe_core::io::Io;
+use vibe_core::output::{error_log, log, success_log, OutputOptions};
+use vibe_core::settings::RepoResolver;
+use vibe_core::settings_io::{get_settings_path, remove_trusted_path};
+use vibe_core::Outcome;
 
 /// Run `vibe untrust`.
 pub fn untrust_command(
@@ -67,12 +67,12 @@ fn settings_path_string(io: &impl Io) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::RepoInfo;
-    use crate::io::FakeIo;
-    use crate::settings::{AllowEntry, RepoId, VibeSettings};
-    use crate::settings_io::{load_user_settings, save_user_settings};
     use std::cell::RefCell;
     use std::collections::HashMap;
+    use vibe_core::git::RepoInfo;
+    use vibe_core::io::FakeIo;
+    use vibe_core::settings::{AllowEntry, RepoId, VibeSettings};
+    use vibe_core::settings_io::{load_user_settings, save_user_settings};
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";
@@ -116,7 +116,7 @@ mod tests {
             self.repos.get(&key).cloned()
         }
         fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-            crate::hash::hash_file(path).map_err(|e| e.to_string())
+            vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
         }
     }
 

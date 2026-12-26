@@ -6,9 +6,9 @@
 //! the JSR distribution was removed in Phase 6). Network IO stays in `http.rs`;
 //! everything here is fed strings so it is fully unit-testable.
 
-use crate::error::{Result, VibeError};
 use serde::Deserialize;
 use std::cmp::Ordering;
+use vibe_core::error::{Result, VibeError};
 
 /// Installation distribution channels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,7 +166,7 @@ pub fn upgrade_command(method: InstallMethod) -> Option<String> {
 /// Distinct from [`parse_version`]: that one parses into `[major, minor, patch]`
 /// numbers for *comparison* and errors on non-numeric input; this one only trims
 /// the `+commit` suffix and returns text, never failing. Used by
-/// `commands::upgrade` to display the current version (`parse_semver(env.version)`)
+/// `command` to display the current version (`parse_semver(env.version)`)
 /// without the local build commit.
 pub fn parse_semver(version: &str) -> String {
     version.split('+').next().unwrap_or(version).to_string()

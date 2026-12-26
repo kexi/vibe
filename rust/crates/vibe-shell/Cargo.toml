@@ -1,0 +1,10 @@
+[package]
+name = "vibe-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shell escaping, dialect formatting, wrappers, and completions for vibe"
+
+[lints]
+workspace = true

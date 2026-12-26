@@ -1,0 +1,34 @@
+[package]
+name = "vibe-upgrade"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Upgrade check and npm registry metadata client for vibe"
+
+[lints]
+workspace = true
+
+[features]
+# Exposes FakeHttpClient to downstream test code. Always on under `cfg(test)`.
+test-util = []
+
+[dependencies]
+vibe-core.workspace = true
+vibe-shell.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# rustls for the upgrade command's HTTPS check. `default-features = false` drops
+# ureq's default `gzip`. Why not the plain `rustls` feature: it pulls in ureq's
+# `_ring` (rustls/ring) crypto provider. We require aws-lc-rs, so we take
+# `rustls-no-provider` + bundled webpki roots here, and depend on `rustls`
+# directly below with only its `aws-lc-rs` feature, then install that provider as
+# the process default in `http.rs`. `cargo tree -i ring` must stay empty.
+ureq = { version = "3.5.0", default-features = false, features = [
+    "rustls-no-provider",
+    "rustls-webpki-roots",
+] }
+rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs"] }
+
+[dev-dependencies]
+vibe-core = { workspace = true, features = ["test-util"] }

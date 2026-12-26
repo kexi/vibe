@@ -152,6 +152,12 @@ pub trait HasPath {
     fn path(&self) -> &str;
 }
 
+impl HasPath for crate::git::Worktree {
+    fn path(&self) -> &str {
+        &self.path
+    }
+}
+
 /// Save entries as pretty JSON + trailing newline via an atomic write.
 fn save_mru_data(io: &impl Io, entries: &[MruEntry]) -> Result<()> {
     let home = io.home().filter(|h| !h.is_empty()).ok_or_else(|| {

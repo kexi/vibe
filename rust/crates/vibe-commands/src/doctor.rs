@@ -61,12 +61,12 @@
 //! doctor's exit code must bypass the wrapper (`command vibe doctor`,
 //! `^vibe doctor`, `vibe.exe doctor`).
 
-use crate::commands::Outcome;
-use crate::error::{Result, VibeError};
-use crate::io::Io;
-use crate::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
-use crate::shell::{EvalDialect, ShellName, EVAL_DIALECT_FLAG};
 use std::path::{Path, PathBuf};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
+use vibe_core::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
+use vibe_core::Outcome;
+use vibe_shell::shell::{EvalDialect, ShellName, EVAL_DIALECT_FLAG};
 
 /// 1 MB cap on a profile file read (resource-exhaustion guard).
 pub const MAX_PROFILE_SIZE: usize = 1024 * 1024;
@@ -211,14 +211,14 @@ pub enum WrapperStatus {
 
 /// Whether an environment-derived directory root is safe to build a path from.
 ///
-/// Reuses [`crate::config_path::is_valid_abs_root`] (non-empty, absolute, no `..`
+/// Reuses [`vibe_core::config_path::is_valid_abs_root`] (non-empty, absolute, no `..`
 /// component) rather than restating the predicate, so doctor and the settings
 /// store cannot drift apart on which HOME values are usable. On top of it sits a
 /// Windows-only prefix restriction: only a drive prefix is accepted, so a
 /// `\\server\share` (UNC) or `\\.\pipe\...` (device namespace) value cannot make
 /// this command reach out over SMB or block on a named pipe.
 fn is_safe_root(root: &str) -> bool {
-    crate::config_path::is_valid_abs_root(root) && has_safe_prefix(Path::new(root))
+    vibe_core::config_path::is_valid_abs_root(root) && has_safe_prefix(Path::new(root))
 }
 
 #[cfg(windows)]

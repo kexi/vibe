@@ -2,9 +2,12 @@
 resolver = "2"
 members = [
     "crates/vibe",
+    "crates/vibe-commands",
     "crates/vibe-core",
     "crates/vibe-native",
+    "crates/vibe-shell",
     "crates/vibe-test-support",
+    "crates/vibe-upgrade",
 ]
 
 [workspace.package]
@@ -23,9 +26,12 @@ print_stdout = "deny"
 dbg_macro = "deny"
 
 [workspace.dependencies]
+vibe-commands = { path = "crates/vibe-commands" }
 vibe-core = { path = "crates/vibe-core" }
 vibe-native = { path = "crates/vibe-native" }
+vibe-shell = { path = "crates/vibe-shell" }
 vibe-test-support = { path = "crates/vibe-test-support" }
+vibe-upgrade = { path = "crates/vibe-upgrade" }
 clap = { version = "4.6.7", features = ["derive"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # Copy subsystem (Phase 4): glob expansion + filesystem walk for copy patterns,
