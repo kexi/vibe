@@ -1,0 +1,16 @@
+[package]
+name = "vibe-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Git runner and worktree operations/validation for vibe"
+
+[lints]
+workspace = true
+
+[dependencies]
+vibe-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

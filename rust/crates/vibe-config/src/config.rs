@@ -21,8 +21,8 @@
 //! and the loader refuses to run a config that relies on the new positions
 //! under a trust grant issued before the change.
 
-use crate::error::{Result, VibeError};
 use serde::{Deserialize, Serialize};
+use vibe_core::error::{Result, VibeError};
 
 /// Revision of the `.vibe.toml` INTERPRETATION rules.
 ///

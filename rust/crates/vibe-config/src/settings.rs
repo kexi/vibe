@@ -13,10 +13,10 @@
 //! injected via the [`RepoResolver`] trait so the transforms stay testable
 //! without a real filesystem or git.
 
-use crate::git::RepoInfo;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use vibe_git::git::RepoInfo;
 
 /// Current on-disk schema version.
 pub const CURRENT_SCHEMA_VERSION: u32 = 3;

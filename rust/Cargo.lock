@@ -1047,8 +1047,10 @@ dependencies = [
  "serde_json",
  "tempfile",
  "vibe-commands",
+ "vibe-config",
  "vibe-copy",
  "vibe-core",
+ "vibe-git",
  "vibe-hooks",
  "vibe-shell",
  "vibe-summary",
@@ -1064,11 +1066,25 @@ dependencies = [
  "serde_json",
  "tempfile",
  "unicode-width",
+ "vibe-config",
  "vibe-copy",
  "vibe-core",
+ "vibe-git",
  "vibe-hooks",
  "vibe-shell",
  "vibe-summary",
+ "vibe-test-support",
+]
+
+[[package]]
+name = "vibe-config"
+version = "4.2.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
+ "vibe-core",
+ "vibe-git",
  "vibe-test-support",
 ]
 
@@ -1079,6 +1095,7 @@ dependencies = [
  "globset",
  "libc",
  "vibe-core",
+ "vibe-git",
  "vibe-native",
  "vibe-test-support",
  "walkdir",
@@ -1090,14 +1107,19 @@ version = "4.2.1"
 dependencies = [
  "indicatif",
  "libc",
- "serde",
- "serde_json",
  "sha2",
  "tempfile",
  "thiserror",
- "toml",
  "uuid",
  "vibe-test-support",
+]
+
+[[package]]
+name = "vibe-git"
+version = "4.2.1"
+dependencies = [
+ "tempfile",
+ "vibe-core",
 ]
 
 [[package]]

@@ -6,25 +6,25 @@
 //! byte-for-byte on the success/normal paths. Two ERROR-ONLY divergences harden
 //! the move/chdir sequence — see the SECURITY notes at points 4a/4b.
 
-use vibe_core::config_loader::load_vibe_config;
+use vibe_config::config_loader::load_vibe_config;
+use vibe_config::mru::update_mru_branch;
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings_io::load_user_settings;
+use vibe_config::worktree_path::{resolve_worktree_path, ScriptRunner, WorktreePathContext};
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{
-    branch_exists, find_worktree_by_branch, get_main_worktree_path, get_worktree_by_path,
-    is_main_worktree, sanitize_branch_name, GitRunner,
-};
 use vibe_core::io::Io;
-use vibe_core::mru::update_mru_branch;
 use vibe_core::output::{
     error_log, log, log_dry_run, sanitize_for_display, success_log, verbose_log, OutputOptions,
 };
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings_io::load_user_settings;
-use vibe_core::worktree_path::{resolve_worktree_path, ScriptRunner, WorktreePathContext};
-use vibe_core::worktree_rename::{
+use vibe_core::{Outcome, ProcessControl};
+use vibe_git::git::{
+    branch_exists, find_worktree_by_branch, get_main_worktree_path, get_worktree_by_path,
+    is_main_worktree, sanitize_branch_name, GitRunner,
+};
+use vibe_git::worktree_rename::{
     get_branch_upstream, get_move_worktree_command, get_rename_branch_command, move_worktree,
     rename_branch, BranchUpstream,
 };
-use vibe_core::{Outcome, ProcessControl};
 use vibe_shell::shell::shell_escape;
 
 /// Injected side-effects for `rename`, grouped like `JumpDeps`.
@@ -431,7 +431,7 @@ fn confirm_in_dir(process: &impl ProcessControl, expected: &str) -> Result<()> {
 
 /// Lexical path equality (folds `.`/`..`/separators without filesystem access).
 fn lexical_eq(a: &str, b: &str) -> bool {
-    vibe_core::git::lexical_normalize_path(a) == vibe_core::git::lexical_normalize_path(b)
+    vibe_git::git::lexical_normalize_path(a) == vibe_git::git::lexical_normalize_path(b)
 }
 
 /// `path.basename`-equivalent: the final path component, or the whole string.
@@ -447,10 +447,10 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::sync::LazyLock;
-    use vibe_core::git::RepoInfo;
+    use vibe_config::settings::VibeSettings;
+    use vibe_config::worktree_path::ScriptOutput;
     use vibe_core::io::FakeIo;
-    use vibe_core::settings::VibeSettings;
-    use vibe_core::worktree_path::ScriptOutput;
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::fake_root_str;
 
     const V: &str = "1.8.1+abc";

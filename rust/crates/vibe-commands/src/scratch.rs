@@ -9,16 +9,16 @@
 
 use crate::start::{start_command, StartDeps, StartFlags};
 use std::collections::HashSet;
+use vibe_config::settings::RepoResolver;
+use vibe_config::worktree_path::ScriptRunner;
 use vibe_core::clock::Clock;
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{get_worktree_list, GitRunner};
 use vibe_core::io::Io;
 use vibe_core::output::{log, OutputOptions};
 use vibe_core::prompt::Prompt;
-use vibe_core::settings::RepoResolver;
 use vibe_core::timestamp::format_local_timestamp;
-use vibe_core::worktree_path::ScriptRunner;
 use vibe_core::Outcome;
+use vibe_git::git::{get_worktree_list, GitRunner};
 use vibe_hooks::stdin::StdinReader;
 
 const MAX_COLLISION_RETRIES: u32 = 100;
@@ -107,16 +107,16 @@ fn generate_scratch_name(git: &impl GitRunner, clock: &impl Clock) -> Result<Str
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use vibe_config::worktree_path::ScriptOutput;
     use vibe_copy::copy::strategies::FakeCopyExecutor;
     use vibe_copy::copy::symlink::FakeSymlinkCreator;
     use vibe_copy::copy::types::CopyStrategyKind;
     use vibe_core::clock::FakeClock;
     use vibe_core::error::VibeError;
-    use vibe_core::git::RepoInfo;
     use vibe_core::io::FakeIo;
     use vibe_core::progress::NullTracker;
     use vibe_core::timestamp::LocalTime;
-    use vibe_core::worktree_path::ScriptOutput;
+    use vibe_git::git::RepoInfo;
     use vibe_hooks::hooks::FakeHookRunner;
     use vibe_hooks::stdin::FakeStdin;
     use vibe_test_support::{fake_root_str, Fixture};

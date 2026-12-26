@@ -4,10 +4,10 @@
 //! over a [`GitRunner`]: whether a branch can host a new worktree, and what kind
 //! of conflict (if any) exists at a target path.
 
-use crate::error::Result;
 use crate::git::{
     branch_exists, find_worktree_by_branch, get_worktree_by_path, remote_branch_exists, GitRunner,
 };
+use vibe_core::error::Result;
 
 /// Result of validating a branch for worktree creation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,8 +98,8 @@ pub fn check_worktree_conflict(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::VibeError;
     use std::cell::RefCell;
+    use vibe_core::error::VibeError;
 
     /// A scripted git: serves a worktree list, a set of existing local/remote
     /// branches, and records calls.

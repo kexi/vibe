@@ -68,19 +68,19 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
-use vibe_core::config::DEFAULT_SUMMARY_TIMEOUT_SECONDS;
-use vibe_core::config_loader::load_vibe_config;
+use vibe_config::config::DEFAULT_SUMMARY_TIMEOUT_SECONDS;
+use vibe_config::config_loader::load_vibe_config;
+use vibe_config::mru::{load_mru_data, sort_by_mru};
+use vibe_config::settings::RepoResolver;
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{
+use vibe_core::io::Io;
+use vibe_core::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
+use vibe_core::Outcome;
+use vibe_git::git::{
     branch_ref_info, count_status_entries_z, detached_head_info, get_worktree_list,
     is_inside_worktree, is_resolved_oid, lexical_normalize_path, resolve_default_branch,
     worktree_status_z, GitRunner, Worktree,
 };
-use vibe_core::io::Io;
-use vibe_core::mru::{load_mru_data, sort_by_mru};
-use vibe_core::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
-use vibe_core::settings::RepoResolver;
-use vibe_core::Outcome;
 use vibe_summary::runner::SummaryRunner;
 use vibe_summary::{entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget};
 
@@ -938,7 +938,7 @@ fn enrich_entries<G: GitRunner>(
 
     // Resolved once, lazily: it is only needed when some branch has no upstream,
     // and it is the same answer for every row.
-    let mut default_branch: Option<vibe_core::git::DefaultBranch> = None;
+    let mut default_branch: Option<vibe_git::git::DefaultBranch> = None;
     let now_secs = now_ms / 1_000;
 
     worktrees
@@ -1154,7 +1154,7 @@ pub fn format_age(now_secs: i64, commit_secs: i64) -> String {
 /// succeeds), so a cwd inside `inner` is contained by both rows. The caller
 /// resolves that by taking the longest containing path.
 ///
-/// [`get_worktree_by_path`]: vibe_core::git::get_worktree_by_path
+/// [`get_worktree_by_path`]: vibe_git::git::get_worktree_by_path
 fn is_within(cwd: &str, base: &str) -> bool {
     if cwd == base {
         return true;

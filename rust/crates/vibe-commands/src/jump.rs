@@ -9,14 +9,14 @@
 //! `start`-create path (a Phase-4 hook).
 
 use crate::StartCommand;
+use vibe_config::mru::{load_mru_data, record_mru_entry, sort_by_mru, HasPath, MruEntry};
 use vibe_core::error::{Result, VibeError};
 use vibe_core::fuzzy::{fuzzy_match, FUZZY_MATCH_MIN_LENGTH};
-use vibe_core::git::{get_worktree_list, GitRunner, Worktree};
 use vibe_core::io::Io;
-use vibe_core::mru::{load_mru_data, record_mru_entry, sort_by_mru, HasPath, MruEntry};
 use vibe_core::output::{log, sanitize_for_display, verbose_log, OutputOptions};
 use vibe_core::prompt::Prompt;
 use vibe_core::Outcome;
+use vibe_git::git::{get_worktree_list, GitRunner, Worktree};
 
 /// Branch-name prefix marking auto-generated scratch worktrees.
 pub const SCRATCH_PREFIX: &str = "scratch/";
@@ -759,7 +759,7 @@ mod tests {
         assert_eq!(outcome, Outcome::cd("/wt/login"));
 
         // The MRU file now records the jumped worktree at the injected timestamp.
-        let entries = vibe_core::mru::load_mru_data(&io);
+        let entries = vibe_config::mru::load_mru_data(&io);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].path, "/wt/login");
         assert_eq!(entries[0].branch, "feat/login-page");
@@ -774,8 +774,8 @@ mod tests {
         let fx = vibe_test_support::Fixture::new();
         let io = FakeIo::new().with_env("HOME", fx.path().to_str().unwrap());
         // Record /wt/a first (older), then /wt/b (newer) → b is most-recent.
-        vibe_core::mru::record_mru_entry(&io, "feat/login", "/wt/a", 100).unwrap();
-        vibe_core::mru::record_mru_entry(&io, "fix/login", "/wt/b", 200).unwrap();
+        vibe_config::mru::record_mru_entry(&io, "feat/login", "/wt/a", 100).unwrap();
+        vibe_config::mru::record_mru_entry(&io, "fix/login", "/wt/b", 200).unwrap();
 
         let git = ListGit {
             porcelain: porcelain(&[("/wt/a", "feat/login"), ("/wt/b", "fix/login")]),
@@ -815,7 +815,7 @@ mod tests {
         assert_eq!(outcome, Outcome::none());
         assert!(io.stderr_text().contains("Cancelled"));
         // Cancel records no MRU entry.
-        assert!(vibe_core::mru::load_mru_data(&io).is_empty());
+        assert!(vibe_config::mru::load_mru_data(&io).is_empty());
     }
 
     /// NUL-framed porcelain, as `git worktree list --porcelain -z` emits it.

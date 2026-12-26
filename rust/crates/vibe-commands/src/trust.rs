@@ -7,15 +7,15 @@
 //! [`Outcome::none`].
 
 use std::path::Path;
-use vibe_core::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::config_loader::{VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_config::repo_info::get_repo_info_from_path;
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings_io::{add_trusted_path, get_settings_path};
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{get_repo_root, GitRunner};
 use vibe_core::io::Io;
 use vibe_core::output::{error_log, log, success_log, OutputOptions};
-use vibe_core::repo_info::get_repo_info_from_path;
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings_io::{add_trusted_path, get_settings_path};
 use vibe_core::Outcome;
+use vibe_git::git::{get_repo_root, GitRunner};
 
 /// Run `vibe trust`.
 ///
@@ -43,7 +43,7 @@ pub fn trust_command(
         return Err(silent_exit());
     }
 
-    let mut trusted: Vec<(String, Option<vibe_core::git::RepoInfo>)> = Vec::new();
+    let mut trusted: Vec<(String, Option<vibe_git::git::RepoInfo>)> = Vec::new();
     let mut errors: Vec<(String, String)> = Vec::new();
 
     for (exists, path, label) in [
@@ -193,7 +193,7 @@ mod tests {
         }
     }
 
-    use vibe_core::git::RepoInfo;
+    use vibe_git::git::RepoInfo;
 
     fn register(
         repos: &mut HashMap<String, RepoInfo>,
@@ -251,10 +251,11 @@ mod tests {
         // `log` call). Paths are the JOINED (non-canonical) repo_root + file.
         let base_str = repo.join(".vibe.toml").to_string_lossy().into_owned();
         let local_str = repo.join(".vibe.local.toml").to_string_lossy().into_owned();
-        let settings_path = vibe_core::settings_io::get_settings_path(fx.path().to_str().unwrap())
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
+        let settings_path =
+            vibe_config::settings_io::get_settings_path(fx.path().to_str().unwrap())
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
         let lines = io.stderr.borrow().clone();
         assert_eq!(
             lines,
@@ -273,7 +274,7 @@ mod tests {
         );
 
         // Both entries persisted.
-        let loaded = vibe_core::settings_io::load_user_settings(&io, &resolver, V).unwrap();
+        let loaded = vibe_config::settings_io::load_user_settings(&io, &resolver, V).unwrap();
         assert_eq!(loaded.permissions.allow.len(), 2);
     }
 

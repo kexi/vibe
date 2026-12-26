@@ -6,10 +6,10 @@
 //! no-op success.
 
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{get_main_worktree_path, is_inside_worktree, is_main_worktree, GitRunner};
 use vibe_core::io::Io;
 use vibe_core::output::{log, verbose_log, OutputOptions};
 use vibe_core::Outcome;
+use vibe_git::git::{get_main_worktree_path, is_inside_worktree, is_main_worktree, GitRunner};
 
 /// Run `vibe home`.
 pub fn home_command(io: &impl Io, git: &impl GitRunner, opts: OutputOptions) -> Result<Outcome> {

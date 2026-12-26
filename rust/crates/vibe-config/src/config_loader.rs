@@ -35,11 +35,11 @@ use crate::config::{
     extension_fields_beside_own_field, extension_fields_in_use, merge_configs, parse_vibe_config,
     RawConfig, VibeConfig, CONFIG_SEMANTICS_REV,
 };
-use crate::error::{Result, VibeError};
-use crate::io::Io;
 use crate::settings::RepoResolver;
 use crate::settings_io::verify_trust_and_read;
 use std::path::Path;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
 
 /// The repository-level config file name. Single source of truth: the trust
 /// commands and any future config-aware command reference these rather than
@@ -218,13 +218,13 @@ fn load_one(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::RepoInfo;
-    use crate::hash::hash_content;
-    use crate::io::FakeIo;
     use crate::settings::{AllowEntry, RepoId, VibeSettings};
     use crate::settings_io::save_user_settings;
     use std::collections::{BTreeMap, HashMap};
     use std::path::Path;
+    use vibe_core::hash::hash_content;
+    use vibe_core::io::FakeIo;
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";
@@ -239,7 +239,7 @@ mod tests {
             self.repos.get(path).cloned()
         }
         fn hash_file(&self, path: &str) -> std::result::Result<String, String> {
-            crate::hash::hash_file(path).map_err(|e| e.to_string())
+            vibe_core::hash::hash_file(path).map_err(|e| e.to_string())
         }
     }
 

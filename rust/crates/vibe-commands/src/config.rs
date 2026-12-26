@@ -6,11 +6,11 @@
 //! null, 2)` (note: without the `$schema` key, which only the on-disk file
 //! carries).
 
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings_io::{get_settings_path, load_user_settings};
 use vibe_core::error::{Result, VibeError};
 use vibe_core::io::Io;
 use vibe_core::output::{log, OutputOptions};
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings_io::{get_settings_path, load_user_settings};
 use vibe_core::Outcome;
 
 /// Run `vibe config`. `version` is the binary build version (for any settings
@@ -45,8 +45,8 @@ pub fn config_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vibe_core::git::RepoInfo;
     use vibe_core::io::FakeIo;
+    use vibe_git::git::RepoInfo;
     use vibe_test_support::{to_slash, Fixture};
 
     struct NoResolver;

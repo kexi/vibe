@@ -10,8 +10,10 @@ description = "Command handlers for the vibe git worktree CLI"
 workspace = true
 
 [dependencies]
+vibe-config.workspace = true
 vibe-copy.workspace = true
 vibe-core.workspace = true
+vibe-git.workspace = true
 vibe-hooks.workspace = true
 vibe-shell.workspace = true
 vibe-summary.workspace = true

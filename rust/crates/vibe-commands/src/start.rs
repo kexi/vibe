@@ -45,6 +45,11 @@
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+use vibe_config::config::VibeConfig;
+use vibe_config::config_loader::{load_vibe_config, VIBE_TOML};
+use vibe_config::settings::RepoResolver;
+use vibe_config::settings_io::load_user_settings;
+use vibe_config::worktree_path::{resolve_worktree_path, ScriptRunner, WorktreePathContext};
 use vibe_copy::copy::strategies::CopyExecutor;
 use vibe_copy::copy::symlink::{create_symlinks, SymlinkCreator};
 use vibe_copy::copy_runner::{
@@ -54,28 +59,23 @@ use vibe_copy::git_copy::{
     collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection,
 };
 use vibe_copy::glob::expand_copy_patterns;
-use vibe_core::config::VibeConfig;
-use vibe_core::config_loader::{load_vibe_config, VIBE_TOML};
 use vibe_core::error::{Result, VibeError};
-use vibe_core::git::{
-    get_repo_name, get_repo_root, revision_exists, sanitize_branch_name, GitRunner,
-};
 use vibe_core::io::Io;
 use vibe_core::output::{
     error_log, log, log_dry_run, sanitize_for_display, verbose_log, warn_log, OutputOptions,
 };
 use vibe_core::progress::ProgressTracker;
 use vibe_core::prompt::Prompt;
-use vibe_core::settings::RepoResolver;
-use vibe_core::settings_io::load_user_settings;
-use vibe_core::worktree_ops::{
+use vibe_core::Outcome;
+use vibe_git::git::{
+    get_repo_name, get_repo_root, revision_exists, sanitize_branch_name, GitRunner,
+};
+use vibe_git::worktree_ops::{
     create_worktree, get_create_worktree_command, remove_worktree, CreateWorktreeOptions,
 };
-use vibe_core::worktree_path::{resolve_worktree_path, ScriptRunner, WorktreePathContext};
-use vibe_core::worktree_validator::{
+use vibe_git::worktree_validator::{
     check_worktree_conflict, validate_branch_for_worktree, ConflictType,
 };
-use vibe_core::Outcome;
 use vibe_hooks::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
 use vibe_hooks::stdin::{read_worktree_hook_name, StdinReader};
 
