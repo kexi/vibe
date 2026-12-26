@@ -4,8 +4,10 @@ members = [
     "crates/vibe",
     "crates/vibe-commands",
     "crates/vibe-core",
+    "crates/vibe-hooks",
     "crates/vibe-native",
     "crates/vibe-shell",
+    "crates/vibe-summary",
     "crates/vibe-test-support",
     "crates/vibe-upgrade",
 ]
@@ -28,8 +30,10 @@ dbg_macro = "deny"
 [workspace.dependencies]
 vibe-commands = { path = "crates/vibe-commands" }
 vibe-core = { path = "crates/vibe-core" }
+vibe-hooks = { path = "crates/vibe-hooks" }
 vibe-native = { path = "crates/vibe-native" }
 vibe-shell = { path = "crates/vibe-shell" }
+vibe-summary = { path = "crates/vibe-summary" }
 vibe-test-support = { path = "crates/vibe-test-support" }
 vibe-upgrade = { path = "crates/vibe-upgrade" }
 clap = { version = "4.6.7", features = ["derive"] }

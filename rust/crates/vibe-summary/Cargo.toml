@@ -1,0 +1,24 @@
+[package]
+name = "vibe-summary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Batch worktree summary command runner and cache for vibe"
+
+[lints]
+workspace = true
+
+[features]
+# Exposes FakeSummaryRunner and SummaryCall to downstream test code. Always on
+# under `cfg(test)`.
+test-util = []
+
+[dependencies]
+vibe-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+vibe-core = { workspace = true, features = ["test-util"] }
+vibe-test-support.workspace = true

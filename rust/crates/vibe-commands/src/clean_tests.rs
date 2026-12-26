@@ -7,13 +7,13 @@ use vibe_core::copy::native::FakeNative;
 use vibe_core::error::VibeError;
 use vibe_core::fast_remove::FakeBackgroundSpawner;
 use vibe_core::git::RepoInfo;
-use vibe_core::hooks::FakeHookRunner;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::NullTracker;
 use vibe_core::settings::VibeSettings;
 use vibe_core::settings_io::save_user_settings;
-use vibe_core::stdin::FakeStdin;
 use vibe_core::timestamp::LocalTime;
+use vibe_hooks::hooks::FakeHookRunner;
+use vibe_hooks::stdin::FakeStdin;
 use vibe_test_support::{fake_root_str, Fixture};
 
 const V: &str = "1.8.1+test";

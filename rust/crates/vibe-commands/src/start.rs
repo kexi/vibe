@@ -60,7 +60,6 @@ use vibe_core::git_copy::{
     collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection,
 };
 use vibe_core::glob::expand_copy_patterns;
-use vibe_core::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
 use vibe_core::io::Io;
 use vibe_core::output::{
     error_log, log, log_dry_run, sanitize_for_display, verbose_log, warn_log, OutputOptions,
@@ -69,7 +68,6 @@ use vibe_core::progress::ProgressTracker;
 use vibe_core::prompt::Prompt;
 use vibe_core::settings::RepoResolver;
 use vibe_core::settings_io::load_user_settings;
-use vibe_core::stdin::{read_worktree_hook_name, StdinReader};
 use vibe_core::worktree_ops::{
     create_worktree, get_create_worktree_command, remove_worktree, CreateWorktreeOptions,
 };
@@ -78,6 +76,8 @@ use vibe_core::worktree_validator::{
     check_worktree_conflict, validate_branch_for_worktree, ConflictType,
 };
 use vibe_core::Outcome;
+use vibe_hooks::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
+use vibe_hooks::stdin::{read_worktree_hook_name, StdinReader};
 
 /// Flags controlling a `start` run (mirrors the TS `StartOptions`).
 #[derive(Debug, Clone, Default)]

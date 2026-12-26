@@ -32,7 +32,6 @@ use vibe_core::git::{
     detect_broken_worktree_link, get_main_worktree_path, get_repo_root, get_worktree_by_path,
     get_worktree_list, has_uncommitted_changes, is_main_worktree, GitRunner,
 };
-use vibe_core::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
 use vibe_core::io::Io;
 use vibe_core::output::{
     error_log, log, sanitize_for_display, success_log, verbose_log, warn_log, OutputOptions,
@@ -41,8 +40,9 @@ use vibe_core::progress::ProgressTracker;
 use vibe_core::prompt::Prompt;
 use vibe_core::settings::{RepoResolver, VibeSettings};
 use vibe_core::settings_io::load_user_settings;
-use vibe_core::stdin::{read_worktree_hook_path, StdinReader};
 use vibe_core::{Outcome, ProcessControl};
+use vibe_hooks::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
+use vibe_hooks::stdin::{read_worktree_hook_path, StdinReader};
 
 /// Flags controlling a `clean` run.
 #[derive(Debug, Clone, Default)]

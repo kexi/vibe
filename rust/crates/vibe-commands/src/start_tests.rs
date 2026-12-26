@@ -8,11 +8,11 @@ use vibe_core::copy::symlink::FakeSymlinkCreator;
 use vibe_core::copy::types::CopyStrategyKind;
 use vibe_core::error::VibeError;
 use vibe_core::git::RepoInfo;
-use vibe_core::hooks::FakeHookRunner;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::{RecordingTracker, TrackerEvent};
-use vibe_core::stdin::FakeStdin;
 use vibe_core::worktree_path::ScriptOutput;
+use vibe_hooks::hooks::FakeHookRunner;
+use vibe_hooks::stdin::FakeStdin;
 use vibe_test_support::{fake_root_str, to_slash, Fixture};
 
 const V: &str = "1.8.1+test";
@@ -1258,13 +1258,13 @@ struct FileWritingHooks {
     calls: RefCell<Vec<String>>,
 }
 
-impl vibe_core::hooks::HookRunner for FileWritingHooks {
+impl vibe_hooks::hooks::HookRunner for FileWritingHooks {
     fn run_hook(
         &self,
         cmd: &str,
         _cwd: &str,
         _env: &[(&str, &str)],
-    ) -> Result<vibe_core::hooks::HookOutput> {
+    ) -> Result<vibe_hooks::hooks::HookOutput> {
         self.calls.borrow_mut().push(cmd.to_string());
         for (rel, contents) in &self.writes {
             let path = std::path::Path::new(&self.repo_root).join(rel);
@@ -1273,7 +1273,7 @@ impl vibe_core::hooks::HookRunner for FileWritingHooks {
             }
             std::fs::write(&path, contents).unwrap();
         }
-        Ok(vibe_core::hooks::HookOutput {
+        Ok(vibe_hooks::hooks::HookOutput {
             code: 0,
             stdout: String::new(),
             stderr: String::new(),

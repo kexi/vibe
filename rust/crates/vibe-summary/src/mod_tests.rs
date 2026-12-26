@@ -2,7 +2,7 @@
 //! bounds on the command's output, and the degradation paths.
 
 use super::*;
-use crate::io::FakeIo;
+use vibe_core::io::FakeIo;
 use vibe_test_support::Fixture;
 
 fn target(name: &str, path: &str, key: &str) -> SummaryTarget {
@@ -238,8 +238,8 @@ fn a_corrupt_cache_degrades_to_asking_the_command() {
     let fx = Fixture::new();
     let io = io_for(&fx);
     // Plant garbage where the cache file for /repo lives.
-    let dir = crate::config_path::ensure_cache_subdir(&io, "summaries").unwrap();
-    let name = format!("{}.json", crate::hash::hash_content(b"/repo"));
+    let dir = vibe_core::config_path::ensure_cache_subdir(&io, "summaries").unwrap();
+    let name = format!("{}.json", vibe_core::hash::hash_content(b"/repo"));
     std::fs::write(dir.join(name), "{ truncated").unwrap();
 
     let runner = FakeSummaryRunner::with_stdout(r#"{"main":"regenerated"}"#);
@@ -682,9 +682,9 @@ fn an_unreadable_cache_file_is_not_overwritten() {
     // Populate the cache normally.
     let first = FakeSummaryRunner::with_stdout(r#"{"main":"valuable summary"}"#);
     resolve(&io, &first, &[target("main", "/repo/main", "k")]);
-    let path = crate::config_path::ensure_cache_subdir(&io, "summaries")
+    let path = vibe_core::config_path::ensure_cache_subdir(&io, "summaries")
         .unwrap()
-        .join(format!("{}.json", crate::hash::hash_content(b"/repo")));
+        .join(format!("{}.json", vibe_core::hash::hash_content(b"/repo")));
     let before = std::fs::read(&path).unwrap();
     assert!(!before.is_empty());
 
@@ -718,8 +718,8 @@ fn an_unreadable_cache_file_is_not_overwritten() {
 fn a_corrupt_cache_file_is_still_replaced() {
     let fx = Fixture::new();
     let io = io_for(&fx);
-    let dir = crate::config_path::ensure_cache_subdir(&io, "summaries").unwrap();
-    let path = dir.join(format!("{}.json", crate::hash::hash_content(b"/repo")));
+    let dir = vibe_core::config_path::ensure_cache_subdir(&io, "summaries").unwrap();
+    let path = dir.join(format!("{}.json", vibe_core::hash::hash_content(b"/repo")));
     std::fs::write(&path, "{ truncated").unwrap();
 
     let runner = FakeSummaryRunner::with_stdout(r#"{"main":"fresh"}"#);

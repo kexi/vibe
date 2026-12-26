@@ -1,7 +1,7 @@
 //! The `[summary]` command seam: run one shell command with a JSON payload on
 //! stdin, a deadline, and captured output.
 //!
-//! # Why not reuse [`HookRunner`](crate::hooks::HookRunner)
+//! # Why not reuse `vibe_hooks::HookRunner`
 //!
 //! A hook's stdout is *human* output that `run_hooks` forwards to stderr; a
 //! summary command's stdout is a *machine* payload this crate parses. Widening
@@ -70,10 +70,10 @@
 //! `read_to_end` on a hostile command (`yes`) buffers without limit — measured
 //! at 977 MB RSS before the post-hoc size check ever ran. Each stream is read
 //! through `Read::take(cap + 1)` instead, exactly as
-//! [`read_capped`](crate::stdin::StdinReader::read_capped) does for untrusted
+//! `vibe_hooks::stdin::StdinReader::read_capped` does for untrusted
 //! stdin: the `+ 1` makes an overflow detectable while capping what is ever
 //! held in memory. The stdout limit is the contract's
-//! [`MAX_SUMMARY_STDOUT_BYTES`](crate::summary::MAX_SUMMARY_STDOUT_BYTES); the
+//! [`MAX_SUMMARY_STDOUT_BYTES`](crate::MAX_SUMMARY_STDOUT_BYTES); the
 //! post-read length check stays where it is, because it is what turns "we
 //! stopped reading" into the user-visible contract violation.
 //!
@@ -91,9 +91,9 @@
 //! analogue; the escape hatch is documented rather than half-implemented, and
 //! this module is the single place a future process-group version would change.
 
-use crate::error::{Result, VibeError};
-use crate::summary::MAX_SUMMARY_STDOUT_BYTES;
+use crate::MAX_SUMMARY_STDOUT_BYTES;
 use std::time::Duration;
+use vibe_core::error::{Result, VibeError};
 
 /// Largest stderr captured from the summary command.
 ///
@@ -144,7 +144,7 @@ pub trait SummaryRunner {
 
 /// Forward through a reference, so a `&dyn SummaryRunner` seam satisfies
 /// `impl SummaryRunner` at the generic call sites (same shape as
-/// [`HookRunner`](crate::hooks::HookRunner)).
+/// `vibe_hooks::HookRunner`).
 impl<T: SummaryRunner + ?Sized> SummaryRunner for &T {
     fn run_summary(&self, invocation: &SummaryInvocation) -> Result<SummaryOutput> {
         (**self).run_summary(invocation)
@@ -387,9 +387,9 @@ pub use fake::{FakeSummaryRunner, SummaryCall};
 #[cfg(any(test, feature = "test-util"))]
 mod fake {
     use super::{SummaryInvocation, SummaryOutput, SummaryRunner};
-    use crate::error::Result;
     use std::cell::RefCell;
     use std::time::Duration;
+    use vibe_core::error::Result;
 
     /// One recorded invocation, flattened so assertions do not need lifetimes.
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -402,7 +402,7 @@ mod fake {
 
     /// Records every [`SummaryCall`] and replays a scripted [`SummaryOutput`].
     ///
-    /// Same shape as [`FakeHookRunner`](crate::hooks::FakeHookRunner): a
+    /// Same shape as `vibe_hooks::FakeHookRunner`: a
     /// `RefCell` log the test reads afterwards, and a fixed answer configured up
     /// front. The call log is what proves the cache worked — a full cache hit is
     /// only observable as the ABSENCE of a call.
@@ -475,7 +475,7 @@ mod fake {
         pub fn spawn_error(message: &str) -> Self {
             FakeSummaryRunner {
                 calls: RefCell::new(vec![]),
-                response: Err(crate::error::VibeError::HookExecution {
+                response: Err(vibe_core::error::VibeError::HookExecution {
                     hook_command: "summary".to_string(),
                     message: message.to_string(),
                 }),
@@ -497,7 +497,7 @@ mod fake {
             });
             match &self.response {
                 Ok(out) => Ok(out.clone()),
-                Err(e) => Err(crate::error::VibeError::HookExecution {
+                Err(e) => Err(vibe_core::error::VibeError::HookExecution {
                     hook_command: "summary".to_string(),
                     message: e.to_string(),
                 }),
@@ -606,7 +606,7 @@ mod real_tests {
             "stdout must stop at the cap plus the one overflow-detection byte"
         );
         // And the parser still calls it a violation, so the user sees why.
-        assert!(crate::summary::parse_summary_stdout(&out.stdout, 1).is_err());
+        assert!(crate::parse_summary_stdout(&out.stdout, 1).is_err());
     }
 
     /// What it guarantees: stderr is capped too. It is never the product — only
@@ -697,7 +697,7 @@ mod real_tests {
             "only the cap plus the overflow byte is buffered"
         );
         // And the parser turns that into the documented violation.
-        let err = crate::summary::parse_summary_stdout(&out.stdout, 1).unwrap_err();
+        let err = crate::parse_summary_stdout(&out.stdout, 1).unwrap_err();
         assert!(err.contains("bytes"), "got: {err}");
     }
 
@@ -732,7 +732,7 @@ mod real_tests {
         assert!(!out.stdout_invalid_utf8, "got: {out:?}");
         assert_eq!(out.stdout, "{\"main\":\"x\u{fffd}y\"}");
         // And it parses, so such a summary is usable.
-        assert!(crate::summary::parse_summary_stdout(&out.stdout, 1).is_ok());
+        assert!(crate::parse_summary_stdout(&out.stdout, 1).is_ok());
     }
 
     /// What it guarantees: an over-cap answer is diagnosed as TOO LARGE even
@@ -762,7 +762,7 @@ mod real_tests {
         );
 
         // And the parser calls it what it is.
-        let err = crate::summary::parse_summary_stdout(&out.stdout, 1).unwrap_err();
+        let err = crate::parse_summary_stdout(&out.stdout, 1).unwrap_err();
         assert!(
             err.contains("bytes"),
             "expected a size violation, got: {err}"

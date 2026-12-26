@@ -15,10 +15,10 @@
 //! reaching the binary discards the command's `Outcome`, i.e. the very `cd` line
 //! the eval contract exists to deliver (issue #601).
 
-use crate::error::{format_error_message, Result, VibeError};
-use crate::io::Io;
-use crate::output::{sanitize_for_display, warn_log, OutputOptions};
-use crate::progress::{NodeId, ProgressTracker};
+use vibe_core::error::{format_error_message, Result, VibeError};
+use vibe_core::io::Io;
+use vibe_core::output::{sanitize_for_display, warn_log, OutputOptions};
+use vibe_core::progress::{NodeId, ProgressTracker};
 
 /// Captured result of one hook command.
 pub struct HookOutput {
@@ -213,7 +213,7 @@ pub fn run_hooks(
 /// Why `opts` and not a bare `warn_log`: this line replaces the one the BINARY
 /// used to print via `report_error(&io, &error, quiet)`, and that path honoured
 /// `--quiet` through `format_error_message(error, quiet)`. Moving the write into
-/// `vibe-core` must not silently promote the summary to unsuppressable — the
+/// `vibe-hooks` must not silently promote the summary to unsuppressable — the
 /// gating decision stays where it was, in `format_error_message`. Only the
 /// VERDICT is unconditional: a quiet run is still gated by a failing `pre_*`.
 /// The hook's own stderr, written by `run_hooks`, is unaffected.
@@ -236,8 +236,8 @@ pub use fake::FakeHookRunner;
 #[cfg(any(test, feature = "test-util"))]
 mod fake {
     use super::{HookOutput, HookRunner};
-    use crate::error::Result;
     use std::cell::RefCell;
+    use vibe_core::error::Result;
 
     /// One recorded hook invocation: `(cmd, cwd, env overlays)`.
     pub type HookCall = (String, String, Vec<(String, String)>);
@@ -316,8 +316,8 @@ mod fake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
-    use crate::progress::RecordingTracker;
+    use vibe_core::io::FakeIo;
+    use vibe_core::progress::RecordingTracker;
 
     fn cmds(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
@@ -420,10 +420,10 @@ mod tests {
         let events = tracker.events();
         assert!(events
             .iter()
-            .any(|e| matches!(e, crate::progress::TrackerEvent::Start(_))));
+            .any(|e| matches!(e, vibe_core::progress::TrackerEvent::Start(_))));
         assert!(events
             .iter()
-            .any(|e| matches!(e, crate::progress::TrackerEvent::Complete(_))));
+            .any(|e| matches!(e, vibe_core::progress::TrackerEvent::Complete(_))));
     }
 
     /// A hook failure is downgraded to the same `Warning: Hook ...` line the
@@ -508,7 +508,7 @@ mod tests {
     /// success glyph.
     #[test]
     fn tracker_skips_the_commands_after_a_failure() {
-        use crate::progress::TrackerEvent;
+        use vibe_core::progress::TrackerEvent;
         let io = FakeIo::new();
         let runner = FakeHookRunner::failing_on("first", 3, "");
         let tracker = RecordingTracker::new();
@@ -568,7 +568,7 @@ mod tests {
     /// because `HookExecution` re-embeds the config-supplied command.
     #[test]
     fn tracker_closes_the_bars_when_the_hook_cannot_be_spawned() {
-        use crate::progress::TrackerEvent;
+        use vibe_core::progress::TrackerEvent;
         let io = FakeIo::new();
         let tracker = RecordingTracker::new();
         let phase = tracker.add_phase("Pre-start hooks");
@@ -636,6 +636,6 @@ mod tests {
         assert!(tracker
             .events()
             .iter()
-            .any(|e| matches!(e, crate::progress::TrackerEvent::Fail(_, _))));
+            .any(|e| matches!(e, vibe_core::progress::TrackerEvent::Fail(_, _))));
     }
 }
