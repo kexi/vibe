@@ -24,12 +24,12 @@
 //! record on its own (`git::split_nul` → `GitPathRecord`), so it is driven by the
 //! actual bytes rather than by looking for U+FFFD in an already-lossy string.
 
-use crate::error::Result;
-use crate::git::{list_modified_files, list_untracked_files, GitPathRecord, GitRunner};
-use crate::io::Io;
-use crate::output::{sanitize_for_display, warn_log};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+use vibe_core::error::Result;
+use vibe_core::git::{list_modified_files, list_untracked_files, GitPathRecord, GitRunner};
+use vibe_core::io::Io;
+use vibe_core::output::{sanitize_for_display, warn_log};
 
 /// Config flags governing git-derived copy candidates (`[copy] untracked` / `modified`).
 ///
@@ -208,9 +208,9 @@ pub fn collect_git_copy_files(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::VibeError;
-    use crate::io::FakeIo;
     use std::cell::RefCell;
+    use vibe_core::error::VibeError;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::Fixture;
 
     /// A git double that answers `ls-files` from canned NUL-delimited payloads

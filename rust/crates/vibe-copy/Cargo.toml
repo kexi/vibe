@@ -1,0 +1,31 @@
+[package]
+name = "vibe-copy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Copy strategies, glob expansion, symlinks, and fast removal for vibe"
+
+[lints]
+workspace = true
+
+[features]
+# Exposes FakeProbe, FakeNative, FakeCopyExecutor, FakeSymlinkCreator, and
+# FakeBackgroundSpawner to downstream test code. Always on under `cfg(test)`.
+test-util = []
+
+[dependencies]
+vibe-core.workspace = true
+# vibe-native is depended on UNCONDITIONALLY (cfg-gating lives inside that crate),
+# so this consumer stays free of per-OS cfg.
+vibe-native.workspace = true
+globset.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# EXDEV error code check in fast_remove.rs.
+libc = "0.2.191"
+
+[dev-dependencies]
+vibe-core = { workspace = true, features = ["test-util"] }
+vibe-test-support.workspace = true

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/vibe",
     "crates/vibe-commands",
+    "crates/vibe-copy",
     "crates/vibe-core",
     "crates/vibe-hooks",
     "crates/vibe-native",
@@ -29,6 +30,7 @@ dbg_macro = "deny"
 
 [workspace.dependencies]
 vibe-commands = { path = "crates/vibe-commands" }
+vibe-copy = { path = "crates/vibe-copy" }
 vibe-core = { path = "crates/vibe-core" }
 vibe-hooks = { path = "crates/vibe-hooks" }
 vibe-native = { path = "crates/vibe-native" }
