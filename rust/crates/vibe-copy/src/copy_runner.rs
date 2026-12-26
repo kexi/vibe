@@ -11,11 +11,11 @@
 use crate::copy::strategies::CopyExecutor;
 use crate::copy::symlink::{normalize_relative, without_symlinked, SymlinkedPaths};
 use crate::glob::{expand_copy_patterns, expand_directory_patterns};
-use crate::io::Io;
-use crate::output::{log_dry_run, sanitize_for_display, warn_log};
-use crate::progress::ProgressTracker;
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use vibe_core::io::Io;
+use vibe_core::output::{log_dry_run, sanitize_for_display, warn_log};
+use vibe_core::progress::ProgressTracker;
 
 const DEFAULT_COPY_CONCURRENCY: i64 = 4;
 const MAX_COPY_CONCURRENCY: i64 = 32;
@@ -365,8 +365,8 @@ mod tests {
     use super::*;
     use crate::copy::strategies::FakeCopyExecutor;
     use crate::copy::types::{CopyError, CopyStrategyKind};
-    use crate::io::FakeIo;
-    use crate::progress::{NodeId, NullTracker};
+    use vibe_core::io::FakeIo;
+    use vibe_core::progress::{NodeId, NullTracker};
     use vibe_test_support::{fake_root, Fixture};
 
     fn pats(items: &[&str]) -> Vec<String> {

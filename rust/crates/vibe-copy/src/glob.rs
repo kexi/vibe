@@ -18,11 +18,11 @@
 //! `onlyFiles` semantics for [`expand_copy_patterns`] and `onlyDirectories` for
 //! [`expand_directory_patterns`].
 
-use crate::io::Io;
-use crate::output::warn_log;
 use globset::{Glob, GlobMatcher};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use vibe_core::io::Io;
+use vibe_core::output::warn_log;
 use walkdir::WalkDir;
 
 /// What kind of filesystem entries a pattern expansion keeps.
@@ -239,7 +239,7 @@ pub fn expand_directory_patterns(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::{fake_root_str, to_slash, Fixture};
 
     fn pats(items: &[&str]) -> Vec<String> {

@@ -2,10 +2,10 @@
 
 use super::*;
 use std::cell::RefCell;
+use vibe_copy::copy::native::FakeNative;
+use vibe_copy::fast_remove::FakeBackgroundSpawner;
 use vibe_core::clock::{FakeClock, FakeRandom};
-use vibe_core::copy::native::FakeNative;
 use vibe_core::error::VibeError;
-use vibe_core::fast_remove::FakeBackgroundSpawner;
 use vibe_core::git::RepoInfo;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::NullTracker;

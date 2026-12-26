@@ -1047,6 +1047,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "vibe-commands",
+ "vibe-copy",
  "vibe-core",
  "vibe-hooks",
  "vibe-shell",
@@ -1063,6 +1064,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "unicode-width",
+ "vibe-copy",
  "vibe-core",
  "vibe-hooks",
  "vibe-shell",
@@ -1071,10 +1073,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "vibe-core"
+name = "vibe-copy"
 version = "4.2.1"
 dependencies = [
  "globset",
+ "libc",
+ "vibe-core",
+ "vibe-native",
+ "vibe-test-support",
+ "walkdir",
+]
+
+[[package]]
+name = "vibe-core"
+version = "4.2.1"
+dependencies = [
  "indicatif",
  "libc",
  "serde",
@@ -1084,9 +1097,7 @@ dependencies = [
  "thiserror",
  "toml",
  "uuid",
- "vibe-native",
  "vibe-test-support",
- "walkdir",
 ]
 
 [[package]]

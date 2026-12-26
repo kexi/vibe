@@ -12,12 +12,12 @@
 //! The macOS osascript fallback rejects control chars and escapes `\`→`\\` then
 //! `"`→`\"` (in that order).
 
-use crate::clock::{Clock, RandomSource};
 use crate::copy::native::NativeClone;
-use crate::io::Io;
-use crate::output::verbose_log;
-use crate::output::OutputOptions;
 use std::path::Path;
+use vibe_core::clock::{Clock, RandomSource};
+use vibe_core::io::Io;
+use vibe_core::output::verbose_log;
+use vibe_core::output::OutputOptions;
 
 /// Spawns a detached background process (does NOT wait for it).
 pub trait BackgroundSpawner {
@@ -337,10 +337,10 @@ mod fake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::{FakeClock, FakeRandom};
     use crate::copy::native::FakeNative;
-    use crate::io::FakeIo;
-    use crate::timestamp::LocalTime;
+    use vibe_core::clock::{FakeClock, FakeRandom};
+    use vibe_core::io::FakeIo;
+    use vibe_core::timestamp::LocalTime;
     use vibe_test_support::Fixture;
 
     fn lt() -> LocalTime {

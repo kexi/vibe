@@ -107,10 +107,10 @@ fn generate_scratch_name(git: &impl GitRunner, clock: &impl Clock) -> Result<Str
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use vibe_copy::copy::strategies::FakeCopyExecutor;
+    use vibe_copy::copy::symlink::FakeSymlinkCreator;
+    use vibe_copy::copy::types::CopyStrategyKind;
     use vibe_core::clock::FakeClock;
-    use vibe_core::copy::strategies::FakeCopyExecutor;
-    use vibe_core::copy::symlink::FakeSymlinkCreator;
-    use vibe_core::copy::types::CopyStrategyKind;
     use vibe_core::error::VibeError;
     use vibe_core::git::RepoInfo;
     use vibe_core::io::FakeIo;

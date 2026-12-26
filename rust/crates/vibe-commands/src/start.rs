@@ -45,21 +45,21 @@
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
-use vibe_core::config::VibeConfig;
-use vibe_core::config_loader::{load_vibe_config, VIBE_TOML};
-use vibe_core::copy::strategies::CopyExecutor;
-use vibe_core::copy::symlink::{create_symlinks, SymlinkCreator};
-use vibe_core::copy_runner::{
+use vibe_copy::copy::strategies::CopyExecutor;
+use vibe_copy::copy::symlink::{create_symlinks, SymlinkCreator};
+use vibe_copy::copy_runner::{
     copy_directories, copy_files, copy_resolved_files, resolve_copy_concurrency,
 };
+use vibe_copy::git_copy::{
+    collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection,
+};
+use vibe_copy::glob::expand_copy_patterns;
+use vibe_core::config::VibeConfig;
+use vibe_core::config_loader::{load_vibe_config, VIBE_TOML};
 use vibe_core::error::{Result, VibeError};
 use vibe_core::git::{
     get_repo_name, get_repo_root, revision_exists, sanitize_branch_name, GitRunner,
 };
-use vibe_core::git_copy::{
-    collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection,
-};
-use vibe_core::glob::expand_copy_patterns;
 use vibe_core::io::Io;
 use vibe_core::output::{
     error_log, log, log_dry_run, sanitize_for_display, verbose_log, warn_log, OutputOptions,

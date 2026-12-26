@@ -20,14 +20,14 @@
 //! in `extra`).
 
 use std::path::Path;
+use vibe_copy::copy::native::NativeClone;
+use vibe_copy::fast_remove::{
+    cleanup_stale_trash, fast_remove_directory, is_fast_remove_supported, BackgroundSpawner,
+};
 use vibe_core::clock::{Clock, RandomSource};
 use vibe_core::config::VibeConfig;
 use vibe_core::config_loader::load_vibe_config;
-use vibe_core::copy::native::NativeClone;
 use vibe_core::error::{Result, VibeError};
-use vibe_core::fast_remove::{
-    cleanup_stale_trash, fast_remove_directory, is_fast_remove_supported, BackgroundSpawner,
-};
 use vibe_core::git::{
     detect_broken_worktree_link, get_main_worktree_path, get_repo_root, get_worktree_by_path,
     get_worktree_list, has_uncommitted_changes, is_main_worktree, GitRunner,

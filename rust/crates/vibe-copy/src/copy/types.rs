@@ -67,11 +67,11 @@ pub type CopyResult<T> = std::result::Result<T, CopyError>;
 
 /// Validate a path for use in a copy command (defense in depth, even with `--`).
 ///
-/// Delegates to [`crate::path_validation::validate_path`] (the SINGLE
+/// Delegates to [`vibe_core::path_validation::validate_path`] (the SINGLE
 /// authoritative path-safety check shared with the untrusted-stdin boundary)
 /// and maps its message to [`CopyError::InvalidPath`].
 pub fn validate_path(path: &str) -> CopyResult<()> {
-    crate::path_validation::validate_path(path).map_err(CopyError::InvalidPath)
+    vibe_core::path_validation::validate_path(path).map_err(CopyError::InvalidPath)
 }
 
 #[cfg(test)]

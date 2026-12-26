@@ -27,10 +27,10 @@
 //! the rest of `start` continues, so the worktree stays usable.
 
 use crate::copy::types::validate_path;
-use crate::io::Io;
-use crate::output::{log_dry_run, warn_log};
-use crate::progress::ProgressTracker;
 use std::path::{Component, Path, PathBuf};
+use vibe_core::io::Io;
+use vibe_core::output::{log_dry_run, warn_log};
+use vibe_core::progress::ProgressTracker;
 
 /// Creates one filesystem symlink. Injected so tests can observe or fail it.
 pub trait SymlinkCreator {
@@ -578,8 +578,8 @@ mod fake_creator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
-    use crate::progress::NullTracker;
+    use vibe_core::io::FakeIo;
+    use vibe_core::progress::NullTracker;
     use vibe_test_support::{fake_root_str, Fixture};
 
     fn pats(items: &[&str]) -> Vec<String> {
