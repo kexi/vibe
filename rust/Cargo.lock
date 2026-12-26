@@ -1048,7 +1048,9 @@ dependencies = [
  "tempfile",
  "vibe-commands",
  "vibe-core",
+ "vibe-hooks",
  "vibe-shell",
+ "vibe-summary",
  "vibe-test-support",
  "vibe-upgrade",
 ]
@@ -1062,7 +1064,9 @@ dependencies = [
  "tempfile",
  "unicode-width",
  "vibe-core",
+ "vibe-hooks",
  "vibe-shell",
+ "vibe-summary",
  "vibe-test-support",
 ]
 
@@ -1086,6 +1090,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vibe-hooks"
+version = "4.2.1"
+dependencies = [
+ "serde_json",
+ "vibe-core",
+ "vibe-test-support",
+]
+
+[[package]]
 name = "vibe-native"
 version = "0.12.0"
 dependencies = [
@@ -1099,6 +1112,16 @@ dependencies = [
 [[package]]
 name = "vibe-shell"
 version = "4.2.1"
+
+[[package]]
+name = "vibe-summary"
+version = "4.2.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vibe-core",
+ "vibe-test-support",
+]
 
 [[package]]
 name = "vibe-test-support"

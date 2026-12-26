@@ -11,12 +11,16 @@ workspace = true
 
 [dependencies]
 vibe-core.workspace = true
+vibe-hooks.workspace = true
 vibe-shell.workspace = true
+vibe-summary.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
 vibe-core = { workspace = true, features = ["test-util"] }
+vibe-hooks = { workspace = true, features = ["test-util"] }
+vibe-summary = { workspace = true, features = ["test-util"] }
 vibe-test-support.workspace = true
 tempfile.workspace = true

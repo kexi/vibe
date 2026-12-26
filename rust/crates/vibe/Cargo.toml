@@ -17,7 +17,9 @@ path = "src/main.rs"
 [dependencies]
 vibe-commands.workspace = true
 vibe-core.workspace = true
+vibe-hooks.workspace = true
 vibe-shell.workspace = true
+vibe-summary.workspace = true
 vibe-upgrade.workspace = true
 clap = { workspace = true }
 anyhow.workspace = true

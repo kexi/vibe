@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::HashMap as StdHashMap;
 use vibe_core::git::RepoInfo;
 use vibe_core::io::FakeIo;
-use vibe_core::summary::FakeSummaryRunner;
+use vibe_summary::FakeSummaryRunner;
 
 /// The version string every test's settings store is written with.
 const V: &str = "3.1.0+test";
@@ -2827,10 +2827,10 @@ fn a_failed_ref_lookup_neither_hits_nor_writes_the_cache() {
     );
 
     // Nor may it write: the entry it would store is keyed on a guessed base.
-    let cache = vibe_core::summary::load_cache(
+    let cache = vibe_summary::load_cache(
         &fixture.io,
         &fixture.main_path,
-        &vibe_core::summary::command_hash("./summarize.sh"),
+        &vibe_summary::command_hash("./summarize.sh"),
     )
     .cache;
     assert_eq!(
@@ -2954,10 +2954,10 @@ fn a_guessed_default_branch_neither_hits_nor_writes_the_cache() {
     );
 
     // Nor written: the healthy entry survives untouched.
-    let cache = vibe_core::summary::load_cache(
+    let cache = vibe_summary::load_cache(
         &fixture.io,
         &fixture.main_path,
-        &vibe_core::summary::command_hash("./summarize.sh"),
+        &vibe_summary::command_hash("./summarize.sh"),
     )
     .cache;
     assert_eq!(
@@ -3116,10 +3116,10 @@ fn a_self_suppressed_base_still_carries_its_degradation() {
     );
 
     // And nothing was written over the healthy entry.
-    let cache = vibe_core::summary::load_cache(
+    let cache = vibe_summary::load_cache(
         &fixture.io,
         &fixture.main_path,
-        &vibe_core::summary::command_hash("./summarize.sh"),
+        &vibe_summary::command_hash("./summarize.sh"),
     )
     .cache;
     assert_eq!(
@@ -3185,10 +3185,10 @@ fn an_unborn_head_is_null_in_the_summary_payload_and_key() {
     );
 
     // And the key records the absence rather than the zero OID.
-    let cache = vibe_core::summary::load_cache(
+    let cache = vibe_summary::load_cache(
         &fixture.io,
         &fixture.main_path,
-        &vibe_core::summary::command_hash("./summarize.sh"),
+        &vibe_summary::command_hash("./summarize.sh"),
     )
     .cache;
     let entry_key = cache

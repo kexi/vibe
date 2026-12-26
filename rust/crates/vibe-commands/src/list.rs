@@ -28,7 +28,7 @@
 //! # SUMMARY
 //!
 //! The SUMMARY column exists only when the repository's `.vibe.toml` configures
-//! `[summary] command`; see [`vibe_core::summary`] for the batch protocol, the
+//! `[summary] command`; see [`vibe_summary`] for the batch protocol, the
 //! cache, and the bounds applied to the command's output. Its presence follows
 //! the CONFIG rather than the command's success, so an empty cell never has to
 //! be read as "maybe the feature is off".
@@ -80,11 +80,9 @@ use vibe_core::io::Io;
 use vibe_core::mru::{load_mru_data, sort_by_mru};
 use vibe_core::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
 use vibe_core::settings::RepoResolver;
-use vibe_core::summary::runner::SummaryRunner;
-use vibe_core::summary::{
-    entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget,
-};
 use vibe_core::Outcome;
+use vibe_summary::runner::SummaryRunner;
+use vibe_summary::{entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget};
 
 /// Marker printed in the first column for the worktree the user is standing in.
 const CURRENT_MARKER: &str = "*";

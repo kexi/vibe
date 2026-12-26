@@ -14,10 +14,10 @@
 //! Reading stdin is injected via a [`StdinReader`] so the cap / parsing / field
 //! validation are unit-testable without a real pipe.
 
-use crate::io::Io;
-use crate::output::warn_log;
 use serde_json::{Map, Value};
 use std::path::Path;
+use vibe_core::io::Io;
+use vibe_core::output::warn_log;
 
 /// 1 MB cap on the stdin payload (resource-exhaustion guard).
 pub const MAX_STDIN_SIZE: usize = 1024 * 1024;
@@ -129,10 +129,10 @@ pub fn read_worktree_hook_path(io: &impl Io, reader: &impl StdinReader) -> Optio
 /// Validate a path from untrusted stdin: reject null/newline(`\n`/`\r`)/empty/
 /// shell command-substitution (`$(`/backtick).
 ///
-/// Delegates to the SINGLE authoritative check [`crate::path_validation::validate_path`]
-/// so the copy boundary and this stdin boundary can never diverge.
+/// Delegates to the SINGLE authoritative check [`vibe_core::path_validation::validate_path`]
+/// so `vibe_copy` and this stdin boundary can never diverge.
 pub fn validate_path(path: &str) -> Result<(), String> {
-    crate::path_validation::validate_path(path)
+    vibe_core::path_validation::validate_path(path)
 }
 
 #[cfg(any(test, feature = "test-util"))]
@@ -179,7 +179,7 @@ mod fake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::fake_root_str;
 
     #[test]
@@ -299,18 +299,16 @@ mod tests {
     }
 
     // Guard the dedup: this stdin boundary must stay byte-for-byte identical to
-    // the authoritative `path_validation::validate_path` and `copy::validate_path`.
+    // the authoritative `vibe_core::path_validation::validate_path` (which
+    // `vibe_copy::copy::validate_path` also delegates to).
     #[test]
     fn validate_path_messages_match_copy_authority() {
         for bad in ["/a\0b", "/a\nb", "/a\rb", "   ", "/a`id`", "/$(whoami)"] {
             let here = validate_path(bad).unwrap_err();
-            let core = crate::path_validation::validate_path(bad).unwrap_err();
-            let copy = crate::copy::validate_path(bad).unwrap_err().to_string();
+            let core = vibe_core::path_validation::validate_path(bad).unwrap_err();
             assert_eq!(here, core, "core divergence for input {bad:?}");
-            assert_eq!(here, copy, "copy divergence for input {bad:?}");
         }
         assert!(validate_path("/ok/path").is_ok());
-        assert!(crate::path_validation::validate_path("/ok/path").is_ok());
-        assert!(crate::copy::validate_path("/ok/path").is_ok());
+        assert!(vibe_core::path_validation::validate_path("/ok/path").is_ok());
     }
 }

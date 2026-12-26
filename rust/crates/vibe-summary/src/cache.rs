@@ -1,7 +1,7 @@
 //! On-disk cache of generated summaries, one file per repository.
 //!
 //! Location: `<cache_dir>/vibe/summaries/<sha256 of the main worktree path>.json`
-//! (see [`crate::config_path::cache_dir`]).
+//! (see [`vibe_core::config_path::cache_dir`]).
 //!
 //! ```json
 //! {
@@ -67,14 +67,14 @@
 //! files are addressed by a path derived from `Io::home()` and are exercised in
 //! tests through a real temp directory (`vibe_test_support::Fixture`).
 
-use crate::atomic::atomic_write;
-use crate::config_path::ensure_cache_subdir;
-use crate::error::Result;
-use crate::hash::hash_content;
-use crate::io::Io;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use vibe_core::atomic::atomic_write;
+use vibe_core::config_path::ensure_cache_subdir;
+use vibe_core::error::Result;
+use vibe_core::hash::hash_content;
+use vibe_core::io::Io;
 
 /// Schema version of the cache document. Bumped only for a breaking change; a
 /// file carrying anything else is discarded rather than migrated (it is
@@ -317,7 +317,7 @@ pub fn load_cache(io: &impl Io, main_worktree_path: &str, command_hash: &str) ->
 /// The extra byte is what makes "exactly at the cap" distinguishable from "over
 /// it" without ever buffering the whole of an over-long file — the same
 /// `take(cap + 1)` shape used for untrusted stdin
-/// ([`read_capped`](crate::stdin::StdinReader::read_capped)) and for the summary
+/// (`vibe_hooks::stdin::StdinReader::read_capped`) and for the summary
 /// command's stdout.
 fn read_capped(path: &std::path::Path, cap: usize) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
@@ -332,7 +332,9 @@ fn read_capped(path: &std::path::Path, cap: usize) -> std::io::Result<Vec<u8>> {
 pub fn save_cache(io: &impl Io, main_worktree_path: &str, cache: &SummaryCache) -> Result<()> {
     let path = cache_file_path(io, main_worktree_path)?;
     let mut content = serde_json::to_string(cache).map_err(|e| {
-        crate::error::VibeError::Configuration(format!("Failed to serialize summary cache: {e}"))
+        vibe_core::error::VibeError::Configuration(format!(
+            "Failed to serialize summary cache: {e}"
+        ))
     })?;
     content.push('\n');
     atomic_write(&path, content.as_bytes())
@@ -346,7 +348,7 @@ pub fn command_hash(command: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::Fixture;
 
     /// The cache itself, for the assertions that do not care whether the file
