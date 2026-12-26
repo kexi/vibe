@@ -67,35 +67,11 @@ pub type CopyResult<T> = std::result::Result<T, CopyError>;
 
 /// Validate a path for use in a copy command (defense in depth, even with `--`).
 ///
-/// This is the SINGLE authoritative path-safety check shared across the
-/// codebase: the untrusted-stdin boundary ([`crate::stdin::validate_path`])
-/// delegates here so the two security boundaries can never silently diverge.
-///
-/// Ported from `packages/core/src/utils/copy/validation.ts` `validatePath`:
-/// rejects null bytes, newlines (`\n`/`\r`), an empty/whitespace-only path, and
-/// shell command-substitution patterns (`$(` / backtick).
+/// Delegates to [`crate::path_validation::validate_path`] (the SINGLE
+/// authoritative path-safety check shared with the untrusted-stdin boundary)
+/// and maps its message to [`CopyError::InvalidPath`].
 pub fn validate_path(path: &str) -> CopyResult<()> {
-    if path.contains('\0') {
-        return Err(CopyError::InvalidPath(
-            "Invalid path: contains null byte".to_string(),
-        ));
-    }
-    if path.contains('\n') || path.contains('\r') {
-        return Err(CopyError::InvalidPath(
-            "Invalid path: contains newline characters".to_string(),
-        ));
-    }
-    if path.trim().is_empty() {
-        return Err(CopyError::InvalidPath(
-            "Invalid path: path is empty".to_string(),
-        ));
-    }
-    if path.contains("$(") || path.contains('`') {
-        return Err(CopyError::InvalidPath(
-            "Invalid path: contains shell command substitution pattern".to_string(),
-        ));
-    }
-    Ok(())
+    crate::path_validation::validate_path(path).map_err(CopyError::InvalidPath)
 }
 
 #[cfg(test)]

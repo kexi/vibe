@@ -12,7 +12,7 @@ use vibe_core::commands::clean::{clean_command, CleanDeps, CleanFlags};
 use vibe_core::commands::list::ListOptions;
 use vibe_core::commands::scratch::scratch_command;
 use vibe_core::commands::start::{start_command, StartDeps, StartFlags};
-use vibe_core::commands::{Outcome, ProcessControl, RealProcessControl, RealStart};
+use vibe_core::commands::{Outcome, ProcessControl, RealProcessControl, StartCommand};
 use vibe_core::copy::{RealCopyExecutor, RealNativeClone, RealProbe, RealSymlinkCreator};
 use vibe_core::fast_remove::RealBackgroundSpawner;
 use vibe_core::git::RealGit;
@@ -55,6 +55,19 @@ pub fn home(opts: OutputOptions) -> Result<Outcome> {
     commands::home::home_command(&io, &git, opts)
 }
 
+/// Production [`StartCommand`]: the `jump → create` path runs `start_command`
+/// with all production seams wired at the binary boundary.
+struct RealStart;
+
+impl StartCommand for RealStart {
+    fn run(&self, branch_name: &str) -> Result<Outcome> {
+        let opts = OutputOptions::default();
+        with_start_deps(opts, |deps| {
+            start_command(deps, branch_name, &StartFlags::default(), opts)
+        })
+    }
+}
+
 /// `vibe jump <branch_name>`.
 ///
 /// Now wires the REAL start command into the no-match→create path (Phase 4):
@@ -63,9 +76,7 @@ pub fn jump(branch_name: &str, opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
     let prompt = RealPrompt::new(&io);
-    let start = RealStart {
-        version: version::VERSION,
-    };
+    let start = RealStart;
     let deps = commands::jump::JumpDeps {
         io: &io,
         git: &git,

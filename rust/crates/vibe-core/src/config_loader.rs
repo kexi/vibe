@@ -101,7 +101,7 @@ struct LoadedFile {
 /// Which file of a load a config plays, since the set of newly-effective
 /// positions differs between them (see [`newly_effective_fields`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ConfigRole {
+pub enum ConfigRole {
     /// Only one of the two config files exists in the repo.
     Single,
     /// `.vibe.toml` with a `.vibe.local.toml` beside it.
@@ -130,7 +130,7 @@ pub(crate) enum ConfigRole {
 ///   TS returned the override outright and dropped the extension.
 ///
 /// A file using none of these is unaffected by the change.
-pub(crate) fn newly_effective_fields(config: &RawConfig, role: ConfigRole) -> Vec<String> {
+pub fn newly_effective_fields(config: &RawConfig, role: ConfigRole) -> Vec<String> {
     match role {
         ConfigRole::Single | ConfigRole::BaseOfPair => extension_fields_in_use(config),
         ConfigRole::LocalOfPair => extension_fields_beside_own_field(config),

@@ -11,74 +11,7 @@ use crate::completion::{generate_fish_completion, generate_zsh_completion};
 use crate::error::{Result, VibeError};
 use crate::io::Io;
 use crate::output::{verbose_log, OutputOptions};
-
-/// Supported shells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShellName {
-    Bash,
-    Zsh,
-    Fish,
-    Nushell,
-    Powershell,
-}
-
-impl ShellName {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            ShellName::Bash => "bash",
-            ShellName::Zsh => "zsh",
-            ShellName::Fish => "fish",
-            ShellName::Nushell => "nushell",
-            ShellName::Powershell => "powershell",
-        }
-    }
-}
-
-/// Detect a shell from a path/name (e.g. `/bin/zsh` → `Zsh`).
-pub(crate) fn detect_shell(shell_path: &str) -> Option<ShellName> {
-    let basename = shell_path.rsplit('/').next().unwrap_or(shell_path);
-    match basename.to_ascii_lowercase().as_str() {
-        "bash" => Some(ShellName::Bash),
-        "zsh" => Some(ShellName::Zsh),
-        "fish" => Some(ShellName::Fish),
-        "nu" | "nushell" => Some(ShellName::Nushell),
-        "pwsh" | "powershell" => Some(ShellName::Powershell),
-        _ => None,
-    }
-}
-
-/// The wrapper function definition for a shell.
-///
-/// `pub(crate)` so `doctor` can drift-guard its stale/current classifier against
-/// the exact bytes shipped here, instead of a hand-copied duplicate.
-pub(crate) fn shell_function(shell: ShellName) -> &'static str {
-    match shell {
-        ShellName::Bash | ShellName::Zsh => r#"vibe() { eval "$(command vibe "$@")"; }"#,
-        ShellName::Fish => "function vibe; eval (command vibe $argv); end",
-        // Why not `each { nu -c $line }`: nu has no `eval`, so the old wrapper
-        // spawned a CHILD nu to run the line — the `cd` applied to the child and
-        // vanished. `for` runs in the caller's scope (an `each` closure's env
-        // changes are discarded too), and `--eval-dialect nu` makes the binary
-        // emit `__VIBE_CD__<raw path>` so the path is handled as data, never as
-        // nu source. `let out = (^vibe ...)` captures stdout only, so stderr
-        // (progress, warnings) still streams live to the terminal.
-        //
-        // Why `--wrapped`: a rest-only signature (`[...args]`) does NOT make nu
-        // forward flags — nu parses `vibe start --dry-run` against the custom
-        // command's own (empty) flag list and aborts with
-        // `nu::parser::unknown_flag` before the body ever runs, so EVERY flagged
-        // invocation failed. `--wrapped` is nu's documented opt-out: unknown
-        // flags are collected into the rest parameter verbatim.
-        ShellName::Nushell => {
-            r#"def --env --wrapped vibe [...args] { let out = (^vibe --eval-dialect nu ...$args); for line in ($out | lines) { if ($line | str starts-with "__VIBE_CD__") { cd ($line | str replace "__VIBE_CD__" "") } else { print $line } } }"#
-        }
-        // Why the `if ($out)` guard: `Invoke-Expression` on empty stdout (every
-        // command that returns no cd line) raised a parameter-binding error.
-        ShellName::Powershell => {
-            "function vibe { $out = & vibe.exe --eval-dialect powershell @args; if ($out) { Invoke-Expression ($out -join \"`n\") } }"
-        }
-    }
-}
+use crate::shell::{detect_shell, shell_function, ShellName};
 
 /// The completion generator for a shell, if `--with-completion` is supported.
 fn completion_generator(shell: ShellName) -> Option<fn() -> String> {
@@ -147,15 +80,6 @@ pub fn shell_setup_command(
 mod tests {
     use super::*;
     use crate::io::FakeIo;
-
-    #[test]
-    fn detects_shell_from_path_basename() {
-        assert_eq!(detect_shell("/bin/zsh"), Some(ShellName::Zsh));
-        assert_eq!(detect_shell("/usr/bin/fish"), Some(ShellName::Fish));
-        assert_eq!(detect_shell("nu"), Some(ShellName::Nushell));
-        assert_eq!(detect_shell("pwsh"), Some(ShellName::Powershell));
-        assert_eq!(detect_shell("/bin/tcsh"), None);
-    }
 
     #[test]
     fn prints_bash_wrapper_function() {
@@ -244,38 +168,6 @@ mod tests {
                 "function vibe { $out = & vibe.exe --eval-dialect powershell @args; if ($out) { Invoke-Expression ($out -join \"`n\") } }\n"
             )
         );
-    }
-
-    /// Drift guard: the nushell wrapper's sentinel literal must stay equal to
-    /// the constant the binary emits, or `cd` silently stops working in nu.
-    #[test]
-    fn nushell_wrapper_uses_the_shared_cd_sentinel() {
-        let wrapper = shell_function(ShellName::Nushell);
-        let occurrences = wrapper.matches(crate::shell::NU_CD_SENTINEL).count();
-        // Once in the `str starts-with` test, once in the `str replace` strip.
-        assert_eq!(
-            occurrences,
-            2,
-            "expected 2 occurrences of {} in: {wrapper}",
-            crate::shell::NU_CD_SENTINEL
-        );
-    }
-
-    /// Drift guard: each new-style wrapper must request its dialect, otherwise
-    /// the binary falls back to POSIX output the shell cannot consume.
-    #[test]
-    fn new_wrappers_request_their_eval_dialect() {
-        assert!(shell_function(ShellName::Nushell).contains("--eval-dialect nu"));
-        assert!(shell_function(ShellName::Powershell).contains("--eval-dialect powershell"));
-    }
-
-    /// The POSIX wrappers must NOT pass `--eval-dialect`: their bytes are frozen
-    /// (already pasted into users' rc files) and Posix is the default anyway.
-    #[test]
-    fn posix_wrappers_do_not_request_a_dialect() {
-        for shell in [ShellName::Bash, ShellName::Zsh, ShellName::Fish] {
-            assert!(!shell_function(shell).contains("--eval-dialect"));
-        }
     }
 
     #[test]

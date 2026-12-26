@@ -19,7 +19,7 @@ use std::path::{Component, Path, PathBuf};
 /// Why walk `Path::components()` for `..` instead of `value.contains("..")`: a
 /// substring check would wrongly reject a legitimate directory like `a..b`,
 /// while a component walk rejects only a real parent-dir segment.
-pub(crate) fn is_valid_abs_root(value: &str) -> bool {
+pub fn is_valid_abs_root(value: &str) -> bool {
     let path = Path::new(value);
 
     let is_non_empty = !value.is_empty();

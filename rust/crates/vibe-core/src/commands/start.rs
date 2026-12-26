@@ -53,7 +53,7 @@ use crate::copy_runner::{
 };
 use crate::error::{Result, VibeError};
 use crate::git::{get_repo_name, get_repo_root, revision_exists, sanitize_branch_name, GitRunner};
-use crate::git_copy::{collect_git_copy_files, resolve_selection, GitCopySelection};
+use crate::git_copy::{collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection};
 use crate::glob::expand_copy_patterns;
 use crate::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
 use crate::io::Io;
@@ -815,7 +815,15 @@ where
     let git_selection = if options.skip_copy {
         GitCopySelection::default()
     } else {
-        resolve_selection(Some(config), options.copy_untracked, options.copy_modified)
+        let copy_cfg = config.copy.as_ref();
+        resolve_selection(
+            GitCopyConfig {
+                untracked: copy_cfg.and_then(|c| c.untracked),
+                modified: copy_cfg.and_then(|c| c.modified),
+            },
+            options.copy_untracked,
+            options.copy_modified,
+        )
     };
 
     let has_ops = !options.dry_run && config_has_operations(config, options, git_selection);
@@ -994,7 +1002,8 @@ where
             .and_then(|c| c.dirs.as_deref())
             .unwrap_or(&[]);
         if !dirs.is_empty() {
-            let concurrency = resolve_copy_concurrency(deps.io, Some(config));
+            let concurrency =
+                resolve_copy_concurrency(deps.io, config.copy.as_ref().and_then(|c| c.concurrency));
             // The injected `&dyn CopyExecutor` / `&dyn ProgressTracker` are
             // Send+Sync at the trait-object level; copy_directories needs Sync.
             let res = copy_directories(

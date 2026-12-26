@@ -1,6 +1,6 @@
 [package]
 name = "vibe-core"
-version = "4.2.1"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

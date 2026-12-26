@@ -61,12 +61,11 @@
 //! doctor's exit code must bypass the wrapper (`command vibe doctor`,
 //! `^vibe doctor`, `vibe.exe doctor`).
 
-use crate::commands::shell_setup::ShellName;
 use crate::commands::Outcome;
 use crate::error::{Result, VibeError};
 use crate::io::Io;
 use crate::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
-use crate::shell::{EvalDialect, EVAL_DIALECT_FLAG};
+use crate::shell::{EvalDialect, ShellName, EVAL_DIALECT_FLAG};
 use std::path::{Path, PathBuf};
 
 /// 1 MB cap on a profile file read (resource-exhaustion guard).

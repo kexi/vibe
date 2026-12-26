@@ -37,7 +37,6 @@ import { dirname, relative, resolve, isAbsolute } from "node:path";
 const execFileAsync = promisify(execFile);
 
 const OUTPUT = "THIRD-PARTY-LICENSES.md";
-const OWN_CRATES = new Set(["vibe", "vibe-core", "vibe-native", "vibe-test-support"]);
 
 /** Names a crate may use for a shipped license/notice file, at its root only. */
 const NOTICE_FILE_PATTERN = /^(LICENSE|LICENCE|NOTICE|COPYING)([-._].*)?$/i;
@@ -46,6 +45,7 @@ const NOTICE_FILE_PATTERN = /^(LICENSE|LICENCE|NOTICE|COPYING)([-._].*)?$/i;
 const MAX_NOTICE_BYTES = 1024 * 1024;
 
 interface CargoPackage {
+  id: string;
   name: string;
   version: string;
   license: string | null;
@@ -57,6 +57,7 @@ interface CargoPackage {
 
 interface CargoMetadata {
   packages: CargoPackage[];
+  workspace_members: string[];
 }
 
 /** A crate's reproduced notice file: its basename and normalized UTF-8 text. */
@@ -765,7 +766,8 @@ async function loadDependencies(): Promise<CargoPackage[]> {
     maxBuffer: 64 * 1024 * 1024,
   });
   const metadata = JSON.parse(stdout) as CargoMetadata;
-  const deps = metadata.packages.filter((pkg) => !OWN_CRATES.has(pkg.name));
+  const ownIds = new Set(metadata.workspace_members);
+  const deps = metadata.packages.filter((pkg) => !ownIds.has(pkg.id));
   deps.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
   return deps;
 }

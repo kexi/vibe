@@ -36,11 +36,7 @@ use serde::{Deserialize, Serialize};
 /// file's BYTES, not how vibe interprets them. Upgrading the binary would
 /// otherwise silently activate hook entries the user trusted while they were
 /// inert, with no re-trust prompt.
-///
-/// Crate-internal: the revision is an implementation detail of the trust guard,
-/// not part of the library surface, and keeping it so means the guard's
-/// consumers can be enumerated.
-pub(crate) const CONFIG_SEMANTICS_REV: u32 = 1;
+pub const CONFIG_SEMANTICS_REV: u32 = 1;
 
 /// Parsed `.vibe.toml` config. Every section is optional.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
