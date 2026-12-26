@@ -14,7 +14,7 @@
 ## 2. 路径穿越
 
 - **风险**：通过 `../` 序列访问预期目录之外的文件
-- **缓解措施**：`validate_path`（`rust/crates/vibe-core/src/copy/types.rs`）以及 `repo_info.rs` 中的 canonicalize + 包含性检查，将路径限制在预期边界内
+- **缓解措施**：`validate_path`（`rust/crates/vibe-core/src/path_validation.rs`、`rust/crates/vibe-copy/src/copy/types.rs`）以及 `rust/crates/vibe-config/src/repo_info.rs` 中的 canonicalize + 包含性检查，将路径限制在预期边界内
 - **强制手段**：代码审查 + 运行时校验
 
 ## 3. 符号链接攻击
@@ -26,7 +26,7 @@
 ## 4. TOCTOU（检查时到使用时）竞态
 
 - **风险**：文件状态在安全检查与实际使用之间发生变化
-- **缓解措施**：`verify_trust_and_read`（`rust/crates/vibe-core/src/settings_io.rs`）只读取文件一次，并对这份完全相同的内容计算哈希（不会重新读取）
+- **缓解措施**：`verify_trust_and_read`（`rust/crates/vibe-config/src/settings_io.rs`）只读取文件一次，并对这份完全相同的内容计算哈希（不会重新读取）
 - **强制手段**：信任校验中的架构性模式
 
 ## 5. 环境变量注入
@@ -79,7 +79,7 @@ gitleaks 命中意味着该密钥已经进入工作区或 git 历史，必须视
 ## 10. Shell 输出注入
 
 - **风险**：包含特殊字符（例如单引号）的路径在被 `eval` 时导致 shell 注入
-- **缓解措施**：`shell_escape()`（`rust/crates/vibe-core/src/shell.rs`）会对所有 `cd` 输出中的单引号进行转义
+- **缓解措施**：`shell_escape()`（`rust/crates/vibe-shell/src/shell.rs`）会对所有 `cd` 输出中的单引号进行转义
 - **强制手段**：自定义安全检查脚本会检测未转义的 `cd` 模式
 - **参考**：完整协议规范：[specifications/eval-contract.zh.md](specifications/eval-contract.zh.md)
 

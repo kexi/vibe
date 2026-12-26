@@ -14,7 +14,7 @@ vibe CLIツールの包括的なセキュリティチェックリストです。
 ## 2. パストラバーサル
 
 - **リスク**: `../` シーケンスによる意図しないディレクトリ外のファイルアクセス
-- **対策**: `validate_path`（`rust/crates/vibe-core/src/copy/types.rs`）と、`repo_info.rs` の canonicalize + 境界チェックによりパスを想定境界内に保つ
+- **対策**: `validate_path`（`rust/crates/vibe-core/src/path_validation.rs`、`rust/crates/vibe-copy/src/copy/types.rs`）と、`rust/crates/vibe-config/src/repo_info.rs` の canonicalize + 境界チェックによりパスを想定境界内に保つ
 - **適用**: コードレビュー + ランタイムバリデーション
 
 ## 3. シンボリックリンク攻撃
@@ -26,7 +26,7 @@ vibe CLIツールの包括的なセキュリティチェックリストです。
 ## 4. TOCTOU（チェック時と使用時の競合）
 
 - **リスク**: セキュリティチェックと使用の間にファイル状態が変更される
-- **対策**: `verify_trust_and_read`（`rust/crates/vibe-core/src/settings_io.rs`）がファイルを一度だけ読み、その内容をハッシュ化（再読み込みなし）
+- **対策**: `verify_trust_and_read`（`rust/crates/vibe-config/src/settings_io.rs`）がファイルを一度だけ読み、その内容をハッシュ化（再読み込みなし）
 - **適用**: 信頼検証のアーキテクチャパターン
 
 ## 5. 環境変数インジェクション
@@ -79,7 +79,7 @@ gitleaks のヒットは、シークレットが既にワーキングツリー�
 ## 10. シェル出力インジェクション
 
 - **リスク**: 特殊文字（シングルクォートなど）を含むパスが `eval` 時にシェルインジェクションを引き起こす
-- **対策**: `shell_escape()`（`rust/crates/vibe-core/src/shell.rs`）による全 `cd` 出力でのシングルクォートエスケープ
+- **対策**: `shell_escape()`（`rust/crates/vibe-shell/src/shell.rs`）による全 `cd` 出力でのシングルクォートエスケープ
 - **適用**: カスタムセキュリティチェックスクリプトがエスケープなしの `cd` パターンを検出
 - **参照**: プロトコルの完全な仕様: [specifications/eval-contract.ja.md](specifications/eval-contract.ja.md)
 

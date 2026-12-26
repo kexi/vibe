@@ -215,8 +215,9 @@ git checkout HEAD -- .bmp.yml
 A single bump rewrites, from the one `version:` in `.bmp.yml`, every registered
 manifest: the root `package.json`, `packages/npm/package.json`, the five
 per-platform `packages/vibe-{linux,darwin,win32}-*/package.json`, `@kexi/vibe`'s
-five `optionalDependency` pins, the three Cargo crates
-(`rust/crates/{vibe,vibe-core,vibe-test-support}/Cargo.toml`), AND — critically —
+five `optionalDependency` pins, the Cargo workspace manifest
+(`rust/Cargo.toml`, `[workspace.package] version`, inherited by all workspace
+crates except `vibe-native`), AND — critically —
 the five `pnpm-lock.yaml` importer `specifier:` lines. The lockfile edit is a
 literal replace with no dependency re-resolution, so `pnpm install
 --frozen-lockfile` stays valid; this fixes the v2.1.0/v2.1.1 releases that broke
@@ -332,8 +333,8 @@ Examples of changes to include:
 
 ### 4.1 Stage Changes
 
-Stage `.bmp.yml` (the SSoT), everything `bmp` rewrote (the five npm manifests,
-the three Cargo crates, and `pnpm-lock.yaml`), the `rust/Cargo.lock` refreshed by
+Stage `.bmp.yml` (the SSoT), everything `bmp` rewrote (the npm manifests,
+`rust/Cargo.toml`, and `pnpm-lock.yaml`), the `rust/Cargo.lock` refreshed by
 Cargo, and both changelog files. Review `git status` first, then stage the
 release-related files:
 
@@ -344,7 +345,7 @@ git add .bmp.yml \
   packages/vibe-linux-x64/package.json packages/vibe-linux-arm64/package.json \
   packages/vibe-darwin-x64/package.json packages/vibe-darwin-arm64/package.json \
   packages/vibe-win32-x64/package.json \
-  rust/crates/vibe/Cargo.toml rust/crates/vibe-core/Cargo.toml rust/crates/vibe-test-support/Cargo.toml \
+  rust/Cargo.toml \
   rust/Cargo.lock \
   pnpm-lock.yaml \
   packages/docs/src/content/docs/changelog.mdx packages/docs/src/content/docs/ja/changelog.mdx

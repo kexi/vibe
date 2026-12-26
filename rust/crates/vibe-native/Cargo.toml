@@ -7,7 +7,7 @@ repository.workspace = true
 description = "Native Copy-on-Write clone + trash operations for vibe (clonefile on macOS, FICLONE on Linux)"
 
 # Why a plain `rlib` (the default), not the `cdylib` of packages/native: the TS
-# build loads this through N-API as a dynamic library, but the Rust `vibe-core`
+# build loads this through N-API as a dynamic library, but the Rust `vibe-copy`
 # links it as an ordinary Rust dependency. All napi/tokio scaffolding is stripped
 # (see lib.rs) and only synchronous `pub fn`s remain.
 

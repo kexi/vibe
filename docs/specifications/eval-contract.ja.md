@@ -35,12 +35,12 @@ sequenceDiagram
 | **human チャネル**| stderr。進捗・ログ・警告・エラー・`--help`・`--version`。決して eval されない。                     |
 | **ラッパー**      | `vibe shell-setup` が出力するシェル関数。バイナリを実行し、その stdout を eval する。                |
 | **子バイナリ**    | 実体の `vibe` 実行ファイル。ラッパーを迂回するため `command vibe` / `^vibe` / `vibe.exe` として呼ぶ。 |
-| **`Outcome`**     | コマンドハンドラが返す値（`rust/crates/vibe-core/src/commands/mod.rs`）。バイナリが stdout に何を書くべきか（あるいは書かないか）を表す。 |
+| **`Outcome`**     | コマンドハンドラが返す値（`rust/crates/vibe-core/src/outcome.rs`）。バイナリが stdout に何を書くべきか（あるいは書かないか）を表す。 |
 | **dialect（方言）** | 内部グローバルフラグ `--eval-dialect <posix\|nu\|powershell>` で選択される出力文法のバリアント。Posix がデフォルト（フラグが無いときは常に Posix）であり、後方互換のレガシー文法。 |
 
 ## 3. シェルごとのラッパー関数
 
-`rust/crates/vibe-core/src/commands/shell_setup.rs` の `shell_function` が出力します。1 行につき末尾に `\n` が 1 つ付きます。
+`rust/crates/vibe-shell/src/shell.rs` の `shell_function`（`rust/crates/vibe-commands/src/shell_setup.rs` から呼び出し）が出力します。1 行につき末尾に `\n` が 1 つ付きます。
 
 | シェル       | ラッパー文字列（バイト単位で厳密）                                                |
 | ------------ | -------------------------------------------------------------------------------- |
@@ -63,7 +63,7 @@ sequenceDiagram
 
 - `rust/crates/vibe/src/eval_output.rs::write_outcome` が、プロダクションコードで stdout に書き込む**唯一の**関数です。
 - 呼び出しは `rust/crates/vibe/src/main.rs` の `dispatch` の `Ok` 分岐から**ちょうど 1 回**だけ行われます。
-- プロダクションコード中のその他の `println!` / `print!` / `std::io::stdout()` / `dbg!` は欠陥です。`vibe-core` のコマンドハンドラは出力してはならず（**MUST NOT**）、`Outcome` を返してバイナリに判断を委ねます。
+- プロダクションコード中のその他の `println!` / `print!` / `std::io::stdout()` / `dbg!` は欠陥です。`vibe-commands` / `vibe-upgrade`（および全ライブラリクレート）のコマンドハンドラは出力してはならず（**MUST NOT**）、`Outcome` を返してバイナリに判断を委ねます。
 - このルールは文書上の約束ではなく、**機械的に強制**されています。clippy の `print_stdout` と `dbg_macro` を workspace 全体で deny し、`rust/clippy.toml` の disallowed-methods に `std::io::stdout` を登録しています。workspace 内で唯一の `#[allow]` は `rust/crates/vibe/src/eval_output.rs` にあります。他の場所に stdout への書き込みを追加すると `just check-rust` / CI が落ちます。
 - `write_outcome` が失敗した場合（後述の改行ガード）、エラーは stderr に報告されプロセスは非ゼロで終了します。stdout には何も書かれません。
 
@@ -104,12 +104,12 @@ sequenceDiagram
 
 - 人間向けの出力はすべて stderr に出さなければなりません（**MUST**）。`log` / `verbose_log` / `success_log` / `warn_log` / `error_log`（`rust/crates/vibe-core/src/output.rs`）、進捗表示（`ProgressDrawTarget::stderr()`）、対話プロンプト、clap の `--help` とパースエラー、独自の `--version` ブロックが該当します。
 - clap のエラーは `main.rs` で明示的に stderr に書かれます（そうしないと clap は `--help` を stdout に出し、ラッパーがそれを実行してしまいます）。
-- ライフサイクルフックの出力（`rust/crates/vibe-core/src/hooks.rs`）: プログレストラッカーが無い場合、フックの **stdout は stderr へ転送**されます。トラッカーがある場合は表示を乱さないよう抑制されます。失敗したフックの stderr は常に表示されます。フックの出力はいかなる構成でもプロセスの stdout に到達してはなりません（**MUST NOT**）。
-- `vibe-core` は stdout に一切書き込んではなりません（**MUST NOT**）。そもそも stdout の seam を持ちません。
+- ライフサイクルフックの出力（`rust/crates/vibe-hooks/src/hooks.rs`）: プログレストラッカーが無い場合、フックの **stdout は stderr へ転送**されます。トラッカーがある場合は表示を乱さないよう抑制されます。失敗したフックの stderr は常に表示されます。フックの出力はいかなる構成でもプロセスの stdout に到達してはなりません（**MUST NOT**）。
+- ライブラリクレート（`vibe-core`、`vibe-commands`、`vibe-hooks`、`vibe-shell` 等）は stdout に一切書き込んではなりません（**MUST NOT**）。そもそも stdout の seam を持ちません。
 
 ## 6. エスケープ
 
-`rust/crates/vibe-core/src/shell.rs`:
+`rust/crates/vibe-shell/src/shell.rs`:
 
 - `shell_escape(value)` は各 `'` を `'\''` に置換します（引用を閉じる → エスケープされたリテラルのクォート → 引用を再開）。`$`・バッククォート・二重引用符はシングルクォート内では不活性なのでそのまま残します。
 - `escape_shell_path` はパス向けのエイリアスです。
@@ -146,7 +146,7 @@ dialect 機構の導入以前、nushell と powershell のラッパーは壊れ�
 
 ### 7.1 リクエスト（stdin）
 
-`rust/crates/vibe-core/src/stdin.rs`（信頼できない入力の境界）が読み取ります。
+`rust/crates/vibe-hooks/src/stdin.rs`（信頼できない入力の境界）が読み取ります。
 
 | ルール                                                                                            |
 | ------------------------------------------------------------------------------------------------- |
@@ -173,7 +173,7 @@ dialect 機構の導入以前、nushell と powershell のラッパーは壊れ�
 
 | 階層                                                     | 何を保証するか                                                                                       |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| ユニットテスト（`vibe-core` / `vibe` の `#[cfg(test)]`）   | ハンドラのロジックと、ハンドラが返す `Outcome`。プロセス境界が存在しないため、ストリームの分離は**証明できない**。 |
+| ユニットテスト（`vibe-core` / `vibe-commands` / `vibe-shell` / `vibe` の `#[cfg(test)]`） | ハンドラのロジックと、ハンドラが返す `Outcome`。プロセス境界が存在しないため、ストリームの分離は**証明できない**。 |
 | `rust/crates/vibe/tests/eval_contract.rs`                 | **ビルド済み**バイナリを stdout / stderr を**別々のパイプ**で駆動し、各ストリームの正確なバイト列を検証する。分離を証明できる唯一の階層。 |
 | `rust/crates/vibe/tests/wrapper_round_trip.rs`            | **実際のシェル**（bash / zsh / fish / nu / pwsh）を起動し、バイナリが出力したラッパーを読み込ませ、シェル自身の cwd が実際に変わったことを検証する。シングルクォートを含むパスも対象。バイト列が期待どおりかではなく、ラッパーが**動作する**ことを証明できる唯一の階層。各シェルはインタプリタが無ければスキップされるが、`VIBE_REQUIRE_SHELLS` を設定すると不在が失敗になる。CI ではこれを設定しており、シェルが黙ってスキップされることはない。 |
 | PTY E2E（`packages/e2e`）                                 | 対話的な振る舞い（プロンプト、TTY 判定）。PTY は設計上 2 つのストリームを**統合**するため、分離は検証できない。 |
@@ -222,15 +222,15 @@ dialect 機構の導入以前、nushell と powershell のラッパーは壊れ�
 
 - `rust/crates/vibe/src/eval_output.rs` — 唯一の stdout 書き込み地点と改行ガード
 - `rust/crates/vibe/src/main.rs` — 唯一の呼び出し元。clap の出力を stderr へ振り分ける
-- `rust/crates/vibe-core/src/commands/mod.rs` — `Outcome` とそのコンストラクタ
-- `rust/crates/vibe-core/src/shell.rs` — `shell_escape`, `format_cd_command`
-- `rust/crates/vibe-core/src/commands/shell_setup.rs` — シェルごとのラッパー文字列
-- `rust/crates/vibe-core/src/output.rs`, `rust/crates/vibe-core/src/hooks.rs` — stderr 側
-- `rust/crates/vibe-core/src/stdin.rs`, `rust/crates/vibe/src/cli.rs` — Claude Code フックのプロトコル、`--eval-dialect`、内部フラグの除外リスト
+- `rust/crates/vibe-core/src/outcome.rs` — `Outcome` とそのコンストラクタ
+- `rust/crates/vibe-shell/src/shell.rs` — `shell_escape`, `format_cd_command`, `shell_function`
+- `rust/crates/vibe-commands/src/shell_setup.rs` — `shell-setup` コマンドハンドラ
+- `rust/crates/vibe-core/src/output.rs`, `rust/crates/vibe-hooks/src/hooks.rs` — stderr 側
+- `rust/crates/vibe-hooks/src/stdin.rs`, `rust/crates/vibe/src/cli.rs` — Claude Code フックのプロトコル、`--eval-dialect`、内部フラグの除外リスト
 - `rust/clippy.toml` — `std::io::stdout` をプロダクションコードから締め出す disallowed-methods リスト
 - `rust/crates/vibe/tests/eval_contract.rs` — この仕様の実行可能な形
 - `rust/crates/vibe/tests/wrapper_round_trip.rs` — すべてのラッパーと dialect の実シェル往復テスト
-- `rust/crates/vibe-core/src/commands/doctor.rs` — 旧ラッパーの検出（§6.1）
+- `rust/crates/vibe-commands/src/doctor.rs` — 旧ラッパーの検出（§6.1）
 
 関連ドキュメント:
 

@@ -35,12 +35,12 @@ sequenceDiagram
 | **human 通道**    | stderr。进度、日志、警告、错误、`--help`、`--version`。绝不会被 eval。                             |
 | **包装函数**      | 由 `vibe shell-setup` 输出的 shell 函数，负责运行二进制文件并对其 stdout 求值。                     |
 | **子二进制文件**  | 真正的 `vibe` 可执行文件。为绕过包装函数，以 `command vibe` / `^vibe` / `vibe.exe` 的形式调用。      |
-| **`Outcome`**     | 命令处理函数返回的值（`rust/crates/vibe-core/src/commands/mod.rs`），描述二进制文件应向 stdout 写入什么（或不写入任何内容）。 |
+| **`Outcome`**     | 命令处理函数返回的值（`rust/crates/vibe-core/src/outcome.rs`），描述二进制文件应向 stdout 写入什么（或不写入任何内容）。 |
 | **dialect（方言）** | 由内部全局标志 `--eval-dialect <posix\|nu\|powershell>` 选择的输出语法变体。Posix 是默认值（标志缺省时始终使用），也是保持线格式兼容的传统语法。 |
 
 ## 3. 各 shell 的包装函数
 
-由 `rust/crates/vibe-core/src/commands/shell_setup.rs` 的 `shell_function` 输出，每行一条，各自以一个 `\n` 结尾。
+由 `rust/crates/vibe-shell/src/shell.rs` 的 `shell_function`（经由 `rust/crates/vibe-commands/src/shell_setup.rs` 调用）输出，每行一条，各自以一个 `\n` 结尾。
 
 | Shell        | 包装函数文本（逐字节精确）                                                        |
 | ------------ | -------------------------------------------------------------------------------- |
@@ -63,7 +63,7 @@ sequenceDiagram
 
 - `rust/crates/vibe/src/eval_output.rs::write_outcome` 是生产代码中**唯一**向 stdout 写入的函数。
 - 它仅在 `rust/crates/vibe/src/main.rs` 中 `dispatch` 的 `Ok` 分支被调用**恰好一次**。
-- 生产代码中任何其他的 `println!`、`print!`、`std::io::stdout()` 或 `dbg!` 都属于缺陷。`vibe-core` 中的命令处理函数不得进行输出（**MUST NOT**），它们返回一个 `Outcome`，由二进制文件决定如何处理。
+- 生产代码中任何其他的 `println!`、`print!`、`std::io::stdout()` 或 `dbg!` 都属于缺陷。`vibe-commands` / `vibe-upgrade`（以及所有库 crate）中的命令处理函数不得进行输出（**MUST NOT**），它们返回一个 `Outcome`，由二进制文件决定如何处理。
 - 该规则并非仅停留在文档层面，而是**通过机制强制执行**：clippy 的 `print_stdout` 与 `dbg_macro` 在整个 workspace 中被 deny，`rust/clippy.toml` 将 `std::io::stdout` 列入 disallowed-methods。workspace 中唯一的 `#[allow]` 位于 `rust/crates/vibe/src/eval_output.rs`。在其他任何位置新增 stdout 写入都会导致 `just check-rust` / CI 失败。
 - 若 `write_outcome` 失败（参见换行符防护），错误会报告到 stderr 并以非零状态退出进程，stdout 上不会写入任何内容。
 
@@ -104,12 +104,12 @@ sequenceDiagram
 
 - 所有面向人类的输出都必须写入 stderr（**MUST**）：`log` / `verbose_log` / `success_log` / `warn_log` / `error_log`（`rust/crates/vibe-core/src/output.rs`）、进度渲染（`ProgressDrawTarget::stderr()`）、交互式提示、clap 的 `--help` 与解析错误，以及自定义的 `--version` 输出块。
 - clap 的错误在 `main.rs` 中被显式写入 stderr（否则 clap 会把 `--help` 输出到 stdout，而包装函数会执行它）。
-- 生命周期 hook 的输出（`rust/crates/vibe-core/src/hooks.rs`）：没有进度跟踪器时，hook 的 **stdout 会被转发到 stderr**；有跟踪器时则被抑制，以保持界面整洁。失败的 hook 始终会显示其 stderr。在任何配置下，hook 的输出都不得抵达进程的 stdout（**MUST NOT**）。
-- `vibe-core` 完全不得向 stdout 写入（**MUST NOT**），它根本没有 stdout 的 seam。
+- 生命周期 hook 的输出（`rust/crates/vibe-hooks/src/hooks.rs`）：没有进度跟踪器时，hook 的 **stdout 会被转发到 stderr**；有跟踪器时则被抑制，以保持界面整洁。失败的 hook 始终会显示其 stderr。在任何配置下，hook 的输出都不得抵达进程的 stdout（**MUST NOT**）。
+- 库 crate（`vibe-core`、`vibe-commands`、`vibe-hooks`、`vibe-shell` 等）完全不得向 stdout 写入（**MUST NOT**），它们根本没有 stdout 的 seam。
 
 ## 6. 转义
 
-`rust/crates/vibe-core/src/shell.rs`：
+`rust/crates/vibe-shell/src/shell.rs`：
 
 - `shell_escape(value)` 将每个 `'` 替换为 `'\''`（闭合引号 → 转义后的字面引号 → 重新开启引号）。`$`、反引号和双引号在单引号内是惰性的，因此原样保留。
 - `escape_shell_path` 是面向路径的别名。
@@ -146,7 +146,7 @@ sequenceDiagram
 
 ### 7.1 请求（stdin）
 
-由 `rust/crates/vibe-core/src/stdin.rs` 读取，这是不可信输入的边界。
+由 `rust/crates/vibe-hooks/src/stdin.rs` 读取，这是不可信输入的边界。
 
 | 规则                                                                                              |
 | ------------------------------------------------------------------------------------------------- |
@@ -173,7 +173,7 @@ sequenceDiagram
 
 | 层级                                                     | 证明什么                                                                                             |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 单元测试（`vibe-core` / `vibe` 中的 `#[cfg(test)]`）       | 处理函数的逻辑，以及处理函数返回的 `Outcome`。由于不存在进程边界，它们**无法**证明流的分离。 |
+| 单元测试（`vibe-core` / `vibe-commands` / `vibe-shell` / `vibe` 中的 `#[cfg(test)]`） | 处理函数的逻辑，以及处理函数返回的 `Outcome`。由于不存在进程边界，它们**无法**证明流的分离。 |
 | `rust/crates/vibe/tests/eval_contract.rs`                 | 以 stdout 与 stderr 分处**独立管道**的方式驱动**已构建的**二进制文件，并断言每条流上的精确字节。这是唯一能够证明流分离的层级。 |
 | `rust/crates/vibe/tests/wrapper_round_trip.rs`            | 启动**真实的 shell**（bash、zsh、fish、nu、pwsh），加载二进制文件输出的包装函数，并断言 shell 自身的 cwd 确实发生了变化——包括含单引号的路径。这是唯一能够证明包装函数**确实工作**（而不仅仅是字节符合预期）的层级。若解释器不存在，对应 shell 会被跳过；设置 `VIBE_REQUIRE_SHELLS` 则会将"缺失"转为失败，CI 中已设置该变量，因此不会有 shell 被静默跳过。 |
 | PTY E2E（`packages/e2e`）                                  | 交互式行为（提示、TTY 判定）。PTY 在设计上会**合并**两条流，因此无法断言流的分离。 |
@@ -222,15 +222,15 @@ sequenceDiagram
 
 - `rust/crates/vibe/src/eval_output.rs` —— 唯一的 stdout 写入点与换行符防护
 - `rust/crates/vibe/src/main.rs` —— 唯一的调用点；将 clap 的输出导向 stderr
-- `rust/crates/vibe-core/src/commands/mod.rs` —— `Outcome` 及其构造函数
-- `rust/crates/vibe-core/src/shell.rs` —— `shell_escape`、`format_cd_command`
-- `rust/crates/vibe-core/src/commands/shell_setup.rs` —— 各 shell 的包装函数文本
-- `rust/crates/vibe-core/src/output.rs`、`rust/crates/vibe-core/src/hooks.rs` —— stderr 一侧
-- `rust/crates/vibe-core/src/stdin.rs`、`rust/crates/vibe/src/cli.rs` —— Claude Code hook 协议、`--eval-dialect` 以及内部标志排除列表
+- `rust/crates/vibe-core/src/outcome.rs` —— `Outcome` 及其构造函数
+- `rust/crates/vibe-shell/src/shell.rs` —— `shell_escape`、`format_cd_command`、`shell_function`
+- `rust/crates/vibe-commands/src/shell_setup.rs` —— `shell-setup` 命令处理函数
+- `rust/crates/vibe-core/src/output.rs`、`rust/crates/vibe-hooks/src/hooks.rs` —— stderr 一侧
+- `rust/crates/vibe-hooks/src/stdin.rs`、`rust/crates/vibe/src/cli.rs` —— Claude Code hook 协议、`--eval-dialect` 以及内部标志排除列表
 - `rust/clippy.toml` —— 将 `std::io::stdout` 挡在生产代码之外的 disallowed-methods 列表
 - `rust/crates/vibe/tests/eval_contract.rs` —— 本规格的可执行形式
 - `rust/crates/vibe/tests/wrapper_round_trip.rs` —— 针对全部包装函数与 dialect 的真实 shell 往返测试
-- `rust/crates/vibe-core/src/commands/doctor.rs` —— 过时包装函数的检测（§6.1）
+- `rust/crates/vibe-commands/src/doctor.rs` —— 过时包装函数的检测（§6.1）
 
 相关文档：
 

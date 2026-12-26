@@ -33,18 +33,18 @@ package under `packages/vibe-{darwin,linux}-{x64,arm64}` / `packages/vibe-win32-
 
 **Platform gating is localized**: every `#[cfg(target_os = ...)]` for CoW lives in
 `rust/crates/vibe-native/src/` (`darwin.rs`, `linux.rs`, `unsupported.rs`).
-`vibe-native::get_platform()` returns `"darwin"` / `"linux"` / otherwise. `vibe-core`
+`vibe-native::get_platform()` returns `"darwin"` / `"linux"` / otherwise. `vibe-core` and `vibe-copy`
 picks behaviour at **runtime** via capability probes, not compile-time cfg — adding
-`#[cfg(target_os)]` to `vibe-core` is a design smell.
+`#[cfg(target_os)]` to `vibe-core` or `vibe-copy` is a design smell.
 
-**Platform-specific behavior in `vibe-core`:**
+**Platform-specific behavior outside `vibe-native`:**
 
-- Fast remove (`fast_remove.rs::background_delete_argv`):
+- Fast remove (`vibe-copy/src/fast_remove.rs::background_delete_argv`):
   - unix → `sh -c 'nohup rm -rf "$1" >/dev/null 2>&1 &' _ <path>` (path is `$1`, never interpolated)
   - Windows → `cmd /c rmdir /s /q <path>` (path is its own argv element)
-- Temp dir (`fast_remove.rs::temp_dir`): `/tmp` on unix; `%TEMP%` → `%TMP%` → `C:\Windows\Temp` on Windows
+- Temp dir (`vibe-copy/src/fast_remove.rs::temp_dir`): `/tmp` on unix; `%TEMP%` → `%TMP%` → `C:\Windows\Temp` on Windows
 - Trash label: `"Trash"` on unix, `"Recycle Bin"` on Windows; `move_to_trash` goes through the cross-platform `trash` crate
-- Hook execution (`hooks.rs::RealHookRunner`): `/bin/sh -c <cmd>` on unix, `cmd /c <cmd>` on Windows (`cfg!(windows)`)
+- Hook execution (`vibe-hooks/src/hooks.rs::RealHookRunner`): `/bin/sh -c <cmd>` on unix, `cmd /c <cmd>` on Windows (`cfg!(windows)`)
 - Copy ladder: Windows `Robocopy → Standard`; macOS `clonefile → Clone (cp -c) → Rsync → Standard`; Linux `Clone (cp --reflink) → Rsync → Standard`
 
 ### Toolchain
@@ -61,13 +61,13 @@ picks behaviour at **runtime** via capability probes, not compile-time cfg — a
 | nushell    | `def --env --wrapped vibe [...args] { let out = (^vibe --eval-dialect nu ...$args); for line in ($out \| lines) { if ($line \| str starts-with "__VIBE_CD__") { cd ($line \| str replace "__VIBE_CD__" "") } else { print $line } } }` |
 | powershell | `function vibe { $out = & vibe.exe --eval-dialect powershell @args; if ($out) { Invoke-Expression ($out -join "`n") } }` |
 
-- Implementation: `rust/crates/vibe-core/src/commands/shell_setup.rs` (`enum ShellName`)
+- Implementation: `rust/crates/vibe-commands/src/shell_setup.rs` and `rust/crates/vibe-shell/src/shell.rs` (`enum ShellName`, `shell_function`)
 - Detection: basename of `--shell` value or `$SHELL` (read through the `Io` seam),
   lowercased, then mapped — `nu`/`nushell` → Nushell, `pwsh`/`powershell` → Powershell.
   Unknown → `VibeError::Configuration` (exit 1, **not** `Argument`/exit 2).
 - `--with-completion` appends a completion script and is supported for **fish and zsh only**;
   any other shell is a `Configuration` error. Generators live in
-  `rust/crates/vibe-core/src/completion/{fish,zsh}.rs`, both driven by `completion/spec.rs`
+  `rust/crates/vibe-shell/src/completion/{fish,zsh}.rs`, both driven by `completion/spec.rs`
   — the single source of truth. Add a flag there, never in a generator.
 - Wrapper text and completion output must stay **byte-identical**; wrappers already
   sourced in users' rc files depend on the exact bytes.
@@ -78,7 +78,7 @@ picks behaviour at **runtime** via capability probes, not compile-time cfg — a
 
 Definition: `rust/crates/vibe/src/cli.rs` (clap 4.5, derive API).
 Dispatch/composition root: `rust/crates/vibe/src/commands/mod.rs`.
-Implementations: `rust/crates/vibe-core/src/commands/`.
+Implementations: `rust/crates/vibe-commands/src/` (and `rust/crates/vibe-upgrade/src/command.rs`).
 
 | Command             | Purpose                                             | Local Options                                                                                         |
 | ------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -116,7 +116,7 @@ and `disable_help_subcommand = true` removes the `vibe help` subcommand.
 
 ### Upgrade channel
 
-`commands/upgrade.rs` fetches `https://registry.npmjs.org/@kexi/vibe` and reads
+`vibe-upgrade/src/command.rs` fetches `https://registry.npmjs.org/@kexi/vibe` and reads
 `dist-tags.latest` (JSR is no longer the active channel). The install method is
 detected from the exec/real path (npm `node_modules/@kexi/vibe-*`, Homebrew prefix,
 source build) and determines the upgrade command shown.
@@ -127,7 +127,7 @@ source build) and determines the upgrade command shown.
 
 ### .vibe.toml Schema
 
-serde structs in `rust/crates/vibe-core/src/config.rs`. `deny_unknown_fields`
+serde structs in `rust/crates/vibe-config/src/config.rs`. `deny_unknown_fields`
 reproduces the old `.strict()` behaviour — an unknown key is a parse error.
 
 ```toml
@@ -194,7 +194,7 @@ non-empty, absolute, and contain no `..`). Schema version 3
 
 ## Copy-on-Write (CoW) System
 
-Code: `rust/crates/vibe-core/src/copy/` (`types.rs`, `native.rs`, `detector.rs`,
+Code: `rust/crates/vibe-copy/src/copy/` (`types.rs`, `native.rs`, `detector.rs`,
 `strategies.rs`) plus `copy_runner.rs`; syscalls in `rust/crates/vibe-native/`.
 
 - `CopyStrategyKind { Clonefile, Clone, Rsync, Robocopy, Standard }`
@@ -289,15 +289,15 @@ Location: `rust/crates/vibe-core/src/output.rs`; gating via
 
 **Rules:**
 
-- Use `warn_log()` / `error_log()` — never `eprintln!` in `vibe-core`.
+- Use `warn_log()` / `error_log()` — never `eprintln!` in library crates.
 - Errors and warnings stay visible regardless of `--quiet`.
 - Normal output respects `--quiet`.
-- Never write to stdout from `vibe-core`; return an `Outcome` instead (see below).
+- Never write to stdout from library crates; return an `Outcome` instead (see below).
 
 ### The stdout Outcome contract
 
 Command handlers return `Outcome { cd_path, stdout }` (mutually exclusive by
-construction) from `rust/crates/vibe-core/src/commands/mod.rs`. The **only** stdout
+construction) from `rust/crates/vibe-core/src/outcome.rs`. The **only** stdout
 write in the program is `rust/crates/vibe/src/eval_output.rs::write_outcome`, called
 once from `main.rs`; it refuses any `cd_path` containing `\n` or `\r` (a newline would
 split the single `cd` line into an injected second command). Handlers *request* a cd;
@@ -372,7 +372,7 @@ Please select (enter number):
 
 ### Shell Escaping
 
-`rust/crates/vibe-core/src/shell.rs`
+`rust/crates/vibe-shell/src/shell.rs`
 
 - `shell_escape()` / `escape_shell_path()`: POSIX single-quote wrapping, `'` → `'\''`
 - `format_cd_command()`: formats the line destined for **stdout**
@@ -410,22 +410,28 @@ rust/crates/
 │   ├── build.rs            # VIBE_BUILD_{COMMIT,DISTRIBUTION,ENV,TIME}
 │   ├── commands/mod.rs     # dispatch + seam construction (RealIo, RealGit, …)
 │   └── tests/eval_contract.rs  # integration: real binary, separate pipes
-├── vibe-core/src/
-│   ├── commands/           # start, scratch, jump, rename, clean, home, trust,
-│   │                       #   untrust, verify, config, upgrade, shell_setup
+├── vibe-commands/src/      # start, scratch, jump, rename, clean, home, trust,
+│                           #   untrust, verify, config, doctor, shell_setup
+├── vibe-upgrade/src/       # upgrade command, http.rs (ureq/rustls), upgrade_meta.rs
+├── vibe-git/src/           # git.rs, worktree_{ops,rename,validator}.rs
+├── vibe-config/src/        # config.rs, config_loader.rs, settings{,_io}.rs,
+│                           #   repo_info.rs, worktree_path.rs, mru.rs
+├── vibe-copy/src/          # copy/, copy_runner.rs, git_copy.rs, glob.rs, fast_remove.rs
+├── vibe-hooks/src/         # hooks.rs, stdin.rs
+├── vibe-summary/src/       # summary lib.rs, cache.rs, runner.rs
+├── vibe-shell/src/         # shell.rs, completion/{mod,spec,fish,zsh}.rs
+├── vibe-core/src/          # L1 primitives:
 │   ├── ansi.rs             # ANSI constants, is_color_enabled, colorize
 │   ├── output.rs           # log / verbose_log / success_log / error_log / warn_log
 │   ├── progress.rs         # ProgressTracker seam (indicatif / null / recording)
 │   ├── prompt.rs           # confirm / select
-│   ├── shell.rs            # shell_escape, escape_shell_path, format_cd_command
-│   ├── completion/         # spec.rs (SSoT) → fish.rs, zsh.rs
-│   ├── io.rs, clock.rs, git.rs, http.rs, hooks.rs, stdin.rs   # DI seams
-│   ├── copy/, copy_runner.rs       # CoW strategies + orchestration
-│   ├── fast_remove.rs      # trash / rename + detached rm -rf
-│   ├── config.rs, config_loader.rs, config_path.rs   # .vibe.toml
-│   ├── settings.rs, settings_io.rs, hash.rs, atomic.rs  # trust + settings
-│   ├── fuzzy.rs, mru.rs    # jump matching and recency
-│   ├── worktree_{ops,path,rename,validator}.rs, repo_info.rs, glob.rs
+│   ├── outcome.rs          # Outcome
+│   ├── process.rs          # ProcessControl / RealProcessControl
+│   ├── path_validation.rs  # validate_path
+│   ├── config_path.rs      # config_dir / cache_dir
+│   ├── io.rs, clock.rs     # DI seams
+│   ├── atomic.rs, hash.rs  # atomic_write, SHA-256
+│   ├── duration.rs, timestamp.rs, fuzzy.rs
 │   └── error.rs            # VibeError, Severity, exit codes
 ├── vibe-native/src/        # darwin.rs / linux.rs / unsupported.rs + error.rs
 └── vibe-test-support/      # Fixture + fs_fixture! macro
@@ -447,8 +453,8 @@ When implementing features or fixing bugs in this project:
 
 1. **Handle all 3 OSes** — Windows has a different shell, no native clone, and different path separators
 2. **All 5 shells** must work — verify `shell-setup` output for bash, zsh, fish, nushell, powershell
-3. **stderr for messages, stdout only via `Outcome`** — never write stdout from `vibe-core`
-4. **Use `warn_log()`/`error_log()`** — never `eprintln!` inside `vibe-core`
+3. **stderr for messages, stdout only via `Outcome`** — never write stdout from library crates
+4. **Use `warn_log()`/`error_log()`** — never `eprintln!` inside library crates
 5. **Use `colorize()`** — never hardcode ANSI codes outside `ansi.rs`
 6. **Use `escape_shell_path()`** — never interpolate a path into a shell string
 7. **Spawn with argv arrays** — no shell string concatenation; fixed scripts take the path as `$1`

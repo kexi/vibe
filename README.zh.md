@@ -638,7 +638,7 @@ Vibe 会在钩子执行期间显示实时进度树来展示任务状态。钩子
 
 Vibe 遵循 CLI 工具的安全最佳实践：
 
-- **防止 shell 注入**：为 shell 包装函数 `eval` 而输出的 `cd` 行会经过单引号转义（`rust/crates/vibe-core/src/shell.rs`），以防止通过精心构造的目录名进行命令注入。完整协议请参见 [The stdout Eval Contract](docs/specifications/eval-contract.zh.md)
+- **防止 shell 注入**：为 shell 包装函数 `eval` 而输出的 `cd` 行会经过单引号转义（`rust/crates/vibe-shell/src/shell.rs`），以防止通过精心构造的目录名进行命令注入。完整协议请参见 [The stdout Eval Contract](docs/specifications/eval-contract.zh.md)
 - **不执行 shell 字符串**：子进程通过 `std::process::Command` 以参数数组的方式启动，绝不使用 shell 字符串，因此参数不会被 shell 解释
 - **配置信任机制**：对 `.vibe.toml` 与 `.vibe.local.toml` 文件进行 SHA-256 哈希校验
 - **路径校验**：所有用户提供的路径在使用前都会经过校验
