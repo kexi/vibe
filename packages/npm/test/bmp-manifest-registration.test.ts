@@ -14,9 +14,10 @@
  *     bmp cannot detect a file it was never told about — that is the exact hole
  *     sync-version.ts's findUnregisteredPlatformDirs() covered.
  *
- * Plus a cheap, dependency-free text-level version-coherence check so drift
- * between .bmp.yml and the committed manifests fails in PR CI (the normal test
- * suite), not only at release time.
+ * Plus a text-level version-coherence check for JSON/YAML manifests and a
+ * parsed TOML check for Cargo manifests so drift between .bmp.yml and the
+ * committed manifests fails in PR CI (the normal test suite), not only at
+ * release time.
  *
  * Reads the REAL repo files (resolved from the repo root, three levels up from
  * this test dir): these assert the committed configuration, not a fixture.
@@ -25,6 +26,7 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { parse as parseToml } from "smol-toml";
 
 // Repo root: packages/npm/test -> ../../..
 const REPO_ROOT = join(__dirname, "..", "..", "..");
@@ -43,6 +45,28 @@ function readRepoFile(rel: string): string {
 
 function readRepoJson<T>(rel: string): T {
   return JSON.parse(readRepoFile(rel)) as T;
+}
+
+interface CargoManifest {
+  package?: {
+    version?: unknown;
+  };
+  workspace?: {
+    package?: {
+      version?: unknown;
+    };
+  };
+}
+
+function assertCrateVersionInheritance(crateName: string, manifest: string, rel: string): void {
+  const parsed = parseToml(manifest) as CargoManifest;
+  const pkgVersion = parsed.package?.version;
+  if (crateName === "vibe-native") {
+    expect(typeof pkgVersion, `${rel} package.version`).toBe("string");
+    expect((pkgVersion as string).length, `${rel} package.version`).toBeGreaterThan(0);
+  } else {
+    expect(pkgVersion, `${rel} package.version`).toEqual({ workspace: true });
+  }
 }
 
 const bmpYml = readRepoFile(".bmp.yml");
@@ -125,13 +149,39 @@ describe(".bmp.yml non-platform target registration", () => {
     for (const crate of crates) {
       const rel = `rust/crates/${crate.name}/Cargo.toml`;
       const manifest = readRepoFile(rel);
-      if (crate.name === "vibe-native") {
-        expect(manifest, rel).toMatch(/^version = "/m);
-        expect(manifest, rel).not.toMatch(/^version\.workspace = true$/m);
-      } else {
-        expect(manifest, rel).toMatch(/^version\.workspace = true$/m);
-        expect(manifest, rel).not.toMatch(/^version = /m);
-      }
+      assertCrateVersionInheritance(crate.name, manifest, rel);
+    }
+  });
+
+  it("rejects spoofed metadata lines and accepts valid Cargo TOML inheritance forms", () => {
+    // Regression guard for PR #693 review: regex checks would pass when
+    // `[package] version="4.2.1"` sits beside `[package.metadata.release] version.workspace = true`.
+    const spoofed = `
+[package]
+name = "spoofed"
+version="4.2.1"
+
+[package.metadata.release]
+version.workspace = true
+`;
+    expect(() =>
+      assertCrateVersionInheritance("spoofed", spoofed, "spoofed/Cargo.toml"),
+    ).toThrow();
+
+    expect(() =>
+      assertCrateVersionInheritance(
+        "vibe-native",
+        `[package]\nname = "vibe-native"\nversion.workspace = true\n`,
+        "vibe-native/Cargo.toml",
+      ),
+    ).toThrow();
+
+    for (const valid of [
+      `[package]\nname = "a"\nversion.workspace = true\n`,
+      `[package]\nname = "b"\nversion = { workspace = true }\n`,
+      `[package]\nname = "c"\n[package.version]\nworkspace = true\n`,
+    ]) {
+      assertCrateVersionInheritance("valid", valid, "valid/Cargo.toml");
     }
   });
 });
@@ -144,7 +194,9 @@ describe("version coherence (drift visible in PR CI)", () => {
 
     // Root + inner npm package + every platform package + Cargo workspace package.
     expect(readRepoJson<{ version: string }>("package.json").version).toBe(version);
-    expect(readRepoFile("rust/Cargo.toml")).toContain(`[workspace.package]\nversion = "${version}"`);
+    const rootCargoToml = readRepoFile("rust/Cargo.toml");
+    expect((parseToml(rootCargoToml) as CargoManifest).workspace?.package?.version).toBe(version);
+    expect(rootCargoToml).toContain(`[workspace.package]\nversion = "${version}"`);
     expect(readRepoJson<{ version: string }>("packages/npm/package.json").version).toBe(version);
     for (const p of PLATFORMS) {
       expect(readRepoJson<{ version: string }>(`packages/${p}/package.json`).version).toBe(version);
