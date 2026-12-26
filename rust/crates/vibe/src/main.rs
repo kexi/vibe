@@ -14,10 +14,9 @@ mod version;
 use clap::Parser;
 use cli::{Cli, Command};
 use std::io::Write;
-use vibe_core::commands::Outcome;
 use vibe_core::output::OutputOptions;
-use vibe_core::shell::EvalDialect;
-use vibe_core::{format_error_message, Io, RealIo, VibeError};
+use vibe_core::{format_error_message, Io, Outcome, RealIo, VibeError};
+use vibe_shell::EvalDialect;
 
 fn main() {
     let cli = match Cli::try_parse() {
@@ -186,8 +185,8 @@ fn dispatch(
 /// `--recent`/`--stale` exclusivity via `conflicts_with`, the duration grammar
 /// and `--limit >= 1` via their value parsers — so re-checking here would be a
 /// second, drift-prone copy of the same rules.
-fn list_options(args: cli::ListArgs) -> vibe_core::commands::list::ListOptions {
-    use vibe_core::commands::list::{ListFilter, ListOptions};
+fn list_options(args: cli::ListArgs) -> vibe_commands::list::ListOptions {
+    use vibe_commands::list::{ListFilter, ListOptions};
     ListOptions {
         filter: ListFilter {
             dirty: args.dirty,

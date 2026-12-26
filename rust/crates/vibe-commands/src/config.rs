@@ -6,12 +6,12 @@
 //! null, 2)` (note: without the `$schema` key, which only the on-disk file
 //! carries).
 
-use crate::commands::Outcome;
-use crate::error::{Result, VibeError};
-use crate::io::Io;
-use crate::output::{log, OutputOptions};
-use crate::settings::RepoResolver;
-use crate::settings_io::{get_settings_path, load_user_settings};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
+use vibe_core::output::{log, OutputOptions};
+use vibe_core::settings::RepoResolver;
+use vibe_core::settings_io::{get_settings_path, load_user_settings};
+use vibe_core::Outcome;
 
 /// Run `vibe config`. `version` is the binary build version (for any settings
 /// save the load might trigger via migration).
@@ -45,8 +45,8 @@ pub fn config_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::RepoInfo;
-    use crate::io::FakeIo;
+    use vibe_core::git::RepoInfo;
+    use vibe_core::io::FakeIo;
     use vibe_test_support::{to_slash, Fixture};
 
     struct NoResolver;

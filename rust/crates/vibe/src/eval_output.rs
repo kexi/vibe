@@ -14,9 +14,8 @@
 // every OTHER stdout write a build failure.
 #![allow(clippy::print_stdout)]
 
-use vibe_core::commands::Outcome;
-use vibe_core::shell::{format_cd_for, EvalDialect};
-use vibe_core::VibeError;
+use vibe_core::{Outcome, VibeError};
+use vibe_shell::{format_cd_for, EvalDialect};
 
 /// Write an outcome's stdout payload (if any) to real stdout.
 ///
@@ -97,13 +96,13 @@ mod tests {
 
     #[test]
     fn nushell_dialect_emits_the_sentinel_and_raw_path() {
-        // The formatting itself is asserted in vibe-core's shell tests; here we
+        // The formatting itself is asserted in vibe-shell's shell tests; here we
         // confirm write_outcome routes the dialect through instead of hardcoding
         // POSIX.
         let path = "/tmp/it's a repo";
         assert_eq!(
-            vibe_core::shell::format_cd_for(EvalDialect::Nushell, path),
-            format!("{}{path}", vibe_core::shell::NU_CD_SENTINEL)
+            vibe_shell::format_cd_for(EvalDialect::Nushell, path),
+            format!("{}{path}", vibe_shell::NU_CD_SENTINEL)
         );
         assert!(write_outcome(&Outcome::cd(path), EvalDialect::Nushell).is_ok());
     }
@@ -112,7 +111,7 @@ mod tests {
     fn powershell_dialect_emits_a_set_location_line() {
         let path = "C:\\repos\\wt[1]";
         assert_eq!(
-            vibe_core::shell::format_cd_for(EvalDialect::Powershell, path),
+            vibe_shell::format_cd_for(EvalDialect::Powershell, path),
             "Set-Location -LiteralPath 'C:\\repos\\wt[1]'"
         );
         assert!(write_outcome(&Outcome::cd(path), EvalDialect::Powershell).is_ok());

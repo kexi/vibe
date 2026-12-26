@@ -2,10 +2,11 @@
 //!
 //! Each handler takes its injected side-effects (an [`Io`], a [`GitRunner`], a
 //! [`RepoResolver`], etc.) and returns an [`Outcome`]. The single stdout write
-//! for the eval'd `cd` contract is owned by the binary, NOT here — a handler
-//! only *requests* a `cd` by returning `Outcome { cd_path: Some(..) }`. Human
-//! output goes to stderr via the `Io`. This keeps the eval contract enforced at
-//! exactly one point (with the newline guard) and the handlers unit-testable.
+//! for the eval'd `cd` contract is owned by the binary (`vibe`), NOT here — a
+//! handler only *requests* a `cd` by returning `Outcome { cd_path: Some(..) }`.
+//! Human output goes to stderr via the `Io`. This keeps the eval contract
+//! enforced at exactly one point (with the newline guard) and the handlers
+//! unit-testable.
 
 pub mod clean;
 pub mod config;
@@ -19,12 +20,10 @@ pub mod shell_setup;
 pub mod start;
 pub mod trust;
 pub mod untrust;
-pub mod upgrade;
 pub mod verify;
 
-use crate::error::{Result, VibeError};
-pub use crate::outcome::Outcome;
-pub use crate::process::{ProcessControl, RealProcessControl};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::outcome::Outcome;
 
 /// Hook for the `jump → create` path, which depends on `vibe start`.
 ///

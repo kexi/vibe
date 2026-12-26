@@ -1,0 +1,22 @@
+[package]
+name = "vibe-commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command handlers for the vibe git worktree CLI"
+
+[lints]
+workspace = true
+
+[dependencies]
+vibe-core.workspace = true
+vibe-shell.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+vibe-core = { workspace = true, features = ["test-util"] }
+vibe-test-support.workspace = true
+tempfile.workspace = true

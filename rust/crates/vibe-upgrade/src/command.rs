@@ -9,18 +9,18 @@
 //! path) are passed in via [`UpgradeEnv`] so the command is fully testable
 //! offline. No `cd` is produced.
 
-use crate::commands::Outcome;
-use crate::error::{Result, VibeError};
 use crate::http::{HttpClient, MAX_RESPONSE_SIZE};
-use crate::io::Io;
-use crate::output::{log, verbose_log, warn_log, OutputOptions};
-use crate::shell::{detect_shell, EvalDialect, ShellName};
 use crate::upgrade_meta::{
     detect_install_method, is_homebrew_path, is_npm_path, latest_version_from_meta, parse_semver,
     upgrade_command,
 };
 use std::cmp::Ordering;
 use std::time::Duration;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::io::Io;
+use vibe_core::outcome::Outcome;
+use vibe_core::output::{log, verbose_log, warn_log, OutputOptions};
+use vibe_shell::{detect_shell, EvalDialect, ShellName};
 
 const NPM_META_URL: &str = "https://registry.npmjs.org/@kexi/vibe";
 const GITHUB_RELEASES_URL: &str = "https://github.com/kexi/vibe/releases";
@@ -197,7 +197,7 @@ fn fetch_latest_version(http: &impl HttpClient) -> Result<String> {
 mod tests {
     use super::*;
     use crate::http::FakeHttpClient;
-    use crate::io::FakeIo;
+    use vibe_core::io::FakeIo;
 
     fn env<'a>(version: &'a str, distribution: &'a str) -> UpgradeEnv<'a> {
         UpgradeEnv {

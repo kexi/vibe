@@ -15,18 +15,18 @@
 //! from `config_loader::newly_effective_fields`, the same predicate the loader
 //! fails closed on, so the diagnostic cannot drift from the error.
 
-use crate::commands::Outcome;
-use crate::config::{parse_vibe_config, RawConfig, CONFIG_SEMANTICS_REV};
-use crate::config_loader::{newly_effective_fields, ConfigRole, VIBE_LOCAL_TOML, VIBE_TOML};
-use crate::error::{Result, VibeError};
-use crate::git::{get_repo_root, GitRunner};
-use crate::hash::hash_content;
-use crate::io::Io;
-use crate::output::{error_log, log, success_log, warn_log, OutputOptions};
-use crate::settings::RepoResolver;
-use crate::settings::{find_matching_entry, should_skip_hash_check, VibeSettings};
-use crate::settings_io::load_user_settings;
 use std::path::Path;
+use vibe_core::config::{parse_vibe_config, RawConfig, CONFIG_SEMANTICS_REV};
+use vibe_core::config_loader::{newly_effective_fields, ConfigRole, VIBE_LOCAL_TOML, VIBE_TOML};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{get_repo_root, GitRunner};
+use vibe_core::hash::hash_content;
+use vibe_core::io::Io;
+use vibe_core::output::{error_log, log, success_log, warn_log, OutputOptions};
+use vibe_core::settings::RepoResolver;
+use vibe_core::settings::{find_matching_entry, should_skip_hash_check, VibeSettings};
+use vibe_core::settings_io::load_user_settings;
+use vibe_core::Outcome;
 
 /// Run `vibe verify`.
 pub fn verify_command(
@@ -309,12 +309,12 @@ fn hash_prefix(hash: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::git::RepoInfo;
-    use crate::io::FakeIo;
-    use crate::settings::{AllowEntry, RepoId};
-    use crate::settings_io::save_user_settings;
     use std::cell::RefCell;
     use std::collections::HashMap;
+    use vibe_core::git::RepoInfo;
+    use vibe_core::io::FakeIo;
+    use vibe_core::settings::{AllowEntry, RepoId};
+    use vibe_core::settings_io::save_user_settings;
     use vibe_test_support::Fixture;
 
     const V: &str = "1.8.1+abc";

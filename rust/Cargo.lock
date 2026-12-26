@@ -1046,7 +1046,23 @@ dependencies = [
  "clap",
  "serde_json",
  "tempfile",
+ "vibe-commands",
  "vibe-core",
+ "vibe-shell",
+ "vibe-test-support",
+ "vibe-upgrade",
+]
+
+[[package]]
+name = "vibe-commands"
+version = "4.2.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-width",
+ "vibe-core",
+ "vibe-shell",
  "vibe-test-support",
 ]
 
@@ -1057,15 +1073,12 @@ dependencies = [
  "globset",
  "indicatif",
  "libc",
- "rustls",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "thiserror",
  "toml",
- "unicode-width",
- "ureq",
  "uuid",
  "vibe-native",
  "vibe-test-support",
@@ -1084,10 +1097,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "vibe-shell"
+version = "4.2.1"
+
+[[package]]
 name = "vibe-test-support"
 version = "4.2.1"
 dependencies = [
  "tempfile",
+]
+
+[[package]]
+name = "vibe-upgrade"
+version = "4.2.1"
+dependencies = [
+ "rustls",
+ "serde",
+ "serde_json",
+ "ureq",
+ "vibe-core",
+ "vibe-shell",
 ]
 
 [[package]]

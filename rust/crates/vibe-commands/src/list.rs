@@ -28,7 +28,7 @@
 //! # SUMMARY
 //!
 //! The SUMMARY column exists only when the repository's `.vibe.toml` configures
-//! `[summary] command`; see [`crate::summary`] for the batch protocol, the
+//! `[summary] command`; see [`vibe_core::summary`] for the batch protocol, the
 //! cache, and the bounds applied to the command's output. Its presence follows
 //! the CONFIG rather than the command's success, so an empty cell never has to
 //! be read as "maybe the feature is off".
@@ -63,26 +63,28 @@
 //! `refs/heads/--format=…`. That is a structural guarantee, not a validation
 //! step that a later edit could forget to apply.
 
-use crate::commands::jump::SCRATCH_PREFIX;
-use crate::commands::Outcome;
-use crate::config::DEFAULT_SUMMARY_TIMEOUT_SECONDS;
-use crate::config_loader::load_vibe_config;
-use crate::error::{Result, VibeError};
-use crate::git::{
-    branch_ref_info, count_status_entries_z, detached_head_info, get_worktree_list,
-    is_inside_worktree, is_resolved_oid, lexical_normalize_path, resolve_default_branch,
-    worktree_status_z, GitRunner, Worktree,
-};
-use crate::io::Io;
-use crate::mru::{load_mru_data, sort_by_mru};
-use crate::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
-use crate::settings::RepoResolver;
-use crate::summary::runner::SummaryRunner;
-use crate::summary::{entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget};
+use crate::jump::SCRATCH_PREFIX;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
+use vibe_core::config::DEFAULT_SUMMARY_TIMEOUT_SECONDS;
+use vibe_core::config_loader::load_vibe_config;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{
+    branch_ref_info, count_status_entries_z, detached_head_info, get_worktree_list,
+    is_inside_worktree, is_resolved_oid, lexical_normalize_path, resolve_default_branch,
+    worktree_status_z, GitRunner, Worktree,
+};
+use vibe_core::io::Io;
+use vibe_core::mru::{load_mru_data, sort_by_mru};
+use vibe_core::output::{report_log, sanitize_for_display, verbose_log, warn_log, OutputOptions};
+use vibe_core::settings::RepoResolver;
+use vibe_core::summary::runner::SummaryRunner;
+use vibe_core::summary::{
+    entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget,
+};
+use vibe_core::Outcome;
 
 /// Marker printed in the first column for the worktree the user is standing in.
 const CURRENT_MARKER: &str = "*";
@@ -938,7 +940,7 @@ fn enrich_entries<G: GitRunner>(
 
     // Resolved once, lazily: it is only needed when some branch has no upstream,
     // and it is the same answer for every row.
-    let mut default_branch: Option<crate::git::DefaultBranch> = None;
+    let mut default_branch: Option<vibe_core::git::DefaultBranch> = None;
     let now_secs = now_ms / 1_000;
 
     worktrees
@@ -1154,7 +1156,7 @@ pub fn format_age(now_secs: i64, commit_secs: i64) -> String {
 /// succeeds), so a cwd inside `inner` is contained by both rows. The caller
 /// resolves that by taking the longest containing path.
 ///
-/// [`get_worktree_by_path`]: crate::git::get_worktree_by_path
+/// [`get_worktree_by_path`]: vibe_core::git::get_worktree_by_path
 fn is_within(cwd: &str, base: &str) -> bool {
     if cwd == base {
         return true;

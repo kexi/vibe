@@ -5,11 +5,11 @@
 //! Not being inside a git repo is a fatal error; already being in main is a
 //! no-op success.
 
-use crate::commands::Outcome;
-use crate::error::{Result, VibeError};
-use crate::git::{get_main_worktree_path, is_inside_worktree, is_main_worktree, GitRunner};
-use crate::io::Io;
-use crate::output::{log, verbose_log, OutputOptions};
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{get_main_worktree_path, is_inside_worktree, is_main_worktree, GitRunner};
+use vibe_core::io::Io;
+use vibe_core::output::{log, verbose_log, OutputOptions};
+use vibe_core::Outcome;
 
 /// Run `vibe home`.
 pub fn home_command(io: &impl Io, git: &impl GitRunner, opts: OutputOptions) -> Result<Outcome> {
@@ -41,8 +41,8 @@ pub fn home_command(io: &impl Io, git: &impl GitRunner, opts: OutputOptions) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::Result as VResult;
-    use crate::io::FakeIo;
+    use vibe_core::error::Result as VResult;
+    use vibe_core::io::FakeIo;
 
     /// Scriptable git: configurable inside-worktree, repo root and worktree list.
     struct FakeGit {

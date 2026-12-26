@@ -721,7 +721,7 @@ fn start_worktree_hook_mode_gated_pre_start_signals_on_stderr() {
     assert_eq!(
         stderr
             .lines()
-            .filter(|l| *l == vibe_core::commands::start::HOOK_MODE_GATED_SIGNAL)
+            .filter(|l| *l == vibe_commands::start::HOOK_MODE_GATED_SIGNAL)
             .count(),
         1,
         "the gated signal must be exactly one bare stderr line: {stderr:?}"

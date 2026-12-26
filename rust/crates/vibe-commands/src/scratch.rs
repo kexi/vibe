@@ -7,19 +7,19 @@
 //! spawns no per-iteration git. It then delegates to [`start_command`] and prints
 //! the promote hint.
 
-use crate::clock::Clock;
-use crate::commands::start::{start_command, StartDeps, StartFlags};
-use crate::commands::Outcome;
-use crate::error::{Result, VibeError};
-use crate::git::{get_worktree_list, GitRunner};
-use crate::io::Io;
-use crate::output::{log, OutputOptions};
-use crate::prompt::Prompt;
-use crate::settings::RepoResolver;
-use crate::stdin::StdinReader;
-use crate::timestamp::format_local_timestamp;
-use crate::worktree_path::ScriptRunner;
+use crate::start::{start_command, StartDeps, StartFlags};
 use std::collections::HashSet;
+use vibe_core::clock::Clock;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::git::{get_worktree_list, GitRunner};
+use vibe_core::io::Io;
+use vibe_core::output::{log, OutputOptions};
+use vibe_core::prompt::Prompt;
+use vibe_core::settings::RepoResolver;
+use vibe_core::stdin::StdinReader;
+use vibe_core::timestamp::format_local_timestamp;
+use vibe_core::worktree_path::ScriptRunner;
+use vibe_core::Outcome;
 
 const MAX_COLLISION_RETRIES: u32 = 100;
 
@@ -106,19 +106,19 @@ fn generate_scratch_name(git: &impl GitRunner, clock: &impl Clock) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::FakeClock;
-    use crate::copy::strategies::FakeCopyExecutor;
-    use crate::copy::symlink::FakeSymlinkCreator;
-    use crate::copy::types::CopyStrategyKind;
-    use crate::error::VibeError;
-    use crate::git::RepoInfo;
-    use crate::hooks::FakeHookRunner;
-    use crate::io::FakeIo;
-    use crate::progress::NullTracker;
-    use crate::stdin::FakeStdin;
-    use crate::timestamp::LocalTime;
-    use crate::worktree_path::ScriptOutput;
     use std::cell::RefCell;
+    use vibe_core::clock::FakeClock;
+    use vibe_core::copy::strategies::FakeCopyExecutor;
+    use vibe_core::copy::symlink::FakeSymlinkCreator;
+    use vibe_core::copy::types::CopyStrategyKind;
+    use vibe_core::error::VibeError;
+    use vibe_core::git::RepoInfo;
+    use vibe_core::hooks::FakeHookRunner;
+    use vibe_core::io::FakeIo;
+    use vibe_core::progress::NullTracker;
+    use vibe_core::stdin::FakeStdin;
+    use vibe_core::timestamp::LocalTime;
+    use vibe_core::worktree_path::ScriptOutput;
     use vibe_test_support::{fake_root_str, Fixture};
 
     const V: &str = "1.8.1+test";

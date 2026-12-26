@@ -2,32 +2,32 @@
 //!
 //! Each function builds the production side-effect implementations (`RealIo`,
 //! `RealGit`, `RealRepoResolver`, `UreqClient`, `RealPrompt`) and delegates to
-//! the corresponding `vibe_core::commands` handler, returning its [`Outcome`].
-//! The single stdout write (the eval'd `cd` contract, with the newline guard)
-//! lives in `main.rs`, not here.
+//! the corresponding `vibe_commands` (or `vibe_upgrade`) handler, returning its
+//! [`Outcome`]. The single stdout write (the eval'd `cd` contract, with the
+//! newline guard) lives in `main.rs`, not here.
 
+use vibe_commands::clean::{clean_command, CleanDeps, CleanFlags};
+use vibe_commands::list::ListOptions;
+use vibe_commands::scratch::scratch_command;
+use vibe_commands::start::{start_command, StartDeps, StartFlags};
+use vibe_commands::StartCommand;
 use vibe_core::ansi::is_color_enabled;
 use vibe_core::clock::{RealClock, RealRandom};
-use vibe_core::commands::clean::{clean_command, CleanDeps, CleanFlags};
-use vibe_core::commands::list::ListOptions;
-use vibe_core::commands::scratch::scratch_command;
-use vibe_core::commands::start::{start_command, StartDeps, StartFlags};
-use vibe_core::commands::{Outcome, ProcessControl, RealProcessControl, StartCommand};
 use vibe_core::copy::{RealCopyExecutor, RealNativeClone, RealProbe, RealSymlinkCreator};
 use vibe_core::fast_remove::RealBackgroundSpawner;
 use vibe_core::git::RealGit;
 use vibe_core::hooks::RealHookRunner;
-use vibe_core::http::UreqClient;
 use vibe_core::io::{Io, RealIo};
 use vibe_core::output::OutputOptions;
 use vibe_core::progress::{IndicatifTracker, NullTracker, ProgressTracker};
 use vibe_core::prompt::RealPrompt;
 use vibe_core::repo_info::RealRepoResolver;
-use vibe_core::shell::EvalDialect;
 use vibe_core::stdin::RealStdinReader;
 use vibe_core::summary::RealSummaryRunner;
 use vibe_core::worktree_path::RealScriptRunner;
-use vibe_core::{commands, Result};
+use vibe_core::{Outcome, ProcessControl, RealProcessControl, Result};
+use vibe_shell::EvalDialect;
+use vibe_upgrade::{upgrade_command_run, UpgradeEnv, UreqClient};
 
 use crate::version;
 
@@ -37,7 +37,7 @@ pub fn config(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
     let resolver = RealRepoResolver::new(&git);
-    commands::config::config_command(&io, &resolver, version::VERSION)
+    vibe_commands::config::config_command(&io, &resolver, version::VERSION)
 }
 
 /// `vibe verify`.
@@ -45,14 +45,14 @@ pub fn verify(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
     let resolver = RealRepoResolver::new(&git);
-    commands::verify::verify_command(&io, &git, &resolver, version::VERSION, opts)
+    vibe_commands::verify::verify_command(&io, &git, &resolver, version::VERSION, opts)
 }
 
 /// `vibe home`.
 pub fn home(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
-    commands::home::home_command(&io, &git, opts)
+    vibe_commands::home::home_command(&io, &git, opts)
 }
 
 /// Production [`StartCommand`]: the `jump → create` path runs `start_command`
@@ -77,14 +77,14 @@ pub fn jump(branch_name: &str, opts: OutputOptions) -> Result<Outcome> {
     let git = RealGit;
     let prompt = RealPrompt::new(&io);
     let start = RealStart;
-    let deps = commands::jump::JumpDeps {
+    let deps = vibe_commands::jump::JumpDeps {
         io: &io,
         git: &git,
         prompt: &prompt,
         start: &start,
         now_ms: now_ms(),
     };
-    commands::jump::jump_command(&deps, branch_name, opts)
+    vibe_commands::jump::jump_command(&deps, branch_name, opts)
 }
 
 /// `vibe list [--json] [filters/sort/limit]`.
@@ -98,7 +98,7 @@ pub fn list(json: bool, options: &ListOptions, opts: OutputOptions) -> Result<Ou
     let cwd = RealProcessControl.current_dir()?;
     let resolver = RealRepoResolver::new(&git);
     let summary_runner = RealSummaryRunner;
-    let deps = commands::list::ListDeps {
+    let deps = vibe_commands::list::ListDeps {
         io: &io,
         git: &git,
         resolver: &resolver,
@@ -107,7 +107,7 @@ pub fn list(json: bool, options: &ListOptions, opts: OutputOptions) -> Result<Ou
         now_ms: now_ms(),
         version: version::VERSION,
     };
-    commands::list::list_command(&deps, json, options, opts)
+    vibe_commands::list::list_command(&deps, json, options, opts)
 }
 
 /// `vibe trust`.
@@ -115,7 +115,7 @@ pub fn trust(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
     let resolver = RealRepoResolver::new(&git);
-    commands::trust::trust_command(&io, &git, &resolver, version::VERSION, opts)
+    vibe_commands::trust::trust_command(&io, &git, &resolver, version::VERSION, opts)
 }
 
 /// `vibe untrust`.
@@ -123,7 +123,7 @@ pub fn untrust(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
     let git = RealGit;
     let resolver = RealRepoResolver::new(&git);
-    commands::untrust::untrust_command(&io, &git, &resolver, version::VERSION, opts)
+    vibe_commands::untrust::untrust_command(&io, &git, &resolver, version::VERSION, opts)
 }
 
 /// `vibe rename <new_name> [--dry-run]`.
@@ -143,7 +143,7 @@ pub fn rename(new_name: &str, dry_run: bool, opts: OutputOptions) -> Result<Outc
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| cwd.clone());
 
-    let deps = commands::rename::RenameDeps {
+    let deps = vibe_commands::rename::RenameDeps {
         io: &io,
         git: &git,
         resolver: &resolver,
@@ -153,8 +153,8 @@ pub fn rename(new_name: &str, dry_run: bool, opts: OutputOptions) -> Result<Outc
         version: version::VERSION,
         now_ms: now_ms(),
     };
-    let flags = commands::rename::RenameFlags { dry_run };
-    commands::rename::rename_command(&deps, new_name, flags, opts)
+    let flags = vibe_commands::rename::RenameFlags { dry_run };
+    vibe_commands::rename::rename_command(&deps, new_name, flags, opts)
 }
 
 /// Choose a live progress tracker (interactive stderr, not quiet) or a no-op.
@@ -364,14 +364,14 @@ pub fn clean(
 /// `vibe doctor`.
 pub fn doctor(opts: OutputOptions) -> Result<Outcome> {
     let io = RealIo;
-    let fs = commands::doctor::RealProfileFs;
-    // The platform facts enter here, at the binary edge: vibe-core carries no
+    let fs = vibe_commands::doctor::RealProfileFs;
+    // The platform facts enter here, at the binary edge: vibe-commands carries no
     // `cfg(target_os)` so every branch stays testable on any host.
-    let platform = commands::doctor::HostPlatform {
+    let platform = vibe_commands::doctor::HostPlatform {
         is_windows: std::env::consts::OS == "windows",
         is_macos: std::env::consts::OS == "macos",
     };
-    commands::doctor::doctor_command(&io, &fs, platform, opts)
+    vibe_commands::doctor::doctor_command(&io, &fs, platform, opts)
 }
 
 /// `vibe upgrade [--check]`.
@@ -387,7 +387,7 @@ pub fn upgrade(check: bool, eval_dialect: EvalDialect, opts: OutputOptions) -> R
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| exec_path.clone());
 
-    let env = commands::upgrade::UpgradeEnv {
+    let env = UpgradeEnv {
         version: version::VERSION,
         distribution: version::DISTRIBUTION,
         exec_path: &exec_path,
@@ -396,7 +396,7 @@ pub fn upgrade(check: bool, eval_dialect: EvalDialect, opts: OutputOptions) -> R
         is_windows: std::env::consts::OS == "windows",
         eval_dialect,
     };
-    commands::upgrade::upgrade_command_run(&io, &http, &env, check, opts)
+    upgrade_command_run(&io, &http, &env, check, opts)
 }
 
 /// `vibe shell-setup [--shell <s>] [--with-completion]`.
@@ -406,7 +406,7 @@ pub fn shell_setup(
     opts: OutputOptions,
 ) -> Result<Outcome> {
     let io = RealIo;
-    commands::shell_setup::shell_setup_command(&io, shell, with_completion, opts)
+    vibe_commands::shell_setup::shell_setup_command(&io, shell, with_completion, opts)
 }
 
 /// Current wall-clock in epoch milliseconds (injected into MRU recording).

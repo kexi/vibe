@@ -19,30 +19,30 @@
 //! (default true), preserving the settings round-trip (the `clean` section stays
 //! in `extra`).
 
-use crate::clock::{Clock, RandomSource};
-use crate::commands::{Outcome, ProcessControl};
-use crate::config::VibeConfig;
-use crate::config_loader::load_vibe_config;
-use crate::copy::native::NativeClone;
-use crate::error::{Result, VibeError};
-use crate::fast_remove::{
+use std::path::Path;
+use vibe_core::clock::{Clock, RandomSource};
+use vibe_core::config::VibeConfig;
+use vibe_core::config_loader::load_vibe_config;
+use vibe_core::copy::native::NativeClone;
+use vibe_core::error::{Result, VibeError};
+use vibe_core::fast_remove::{
     cleanup_stale_trash, fast_remove_directory, is_fast_remove_supported, BackgroundSpawner,
 };
-use crate::git::{
+use vibe_core::git::{
     detect_broken_worktree_link, get_main_worktree_path, get_repo_root, get_worktree_by_path,
     get_worktree_list, has_uncommitted_changes, is_main_worktree, GitRunner,
 };
-use crate::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
-use crate::io::Io;
-use crate::output::{
+use vibe_core::hooks::{run_hooks, warn_on_hook_failure, HookEnv, HookRunner, HookTrackerInfo};
+use vibe_core::io::Io;
+use vibe_core::output::{
     error_log, log, sanitize_for_display, success_log, verbose_log, warn_log, OutputOptions,
 };
-use crate::progress::ProgressTracker;
-use crate::prompt::Prompt;
-use crate::settings::{RepoResolver, VibeSettings};
-use crate::settings_io::load_user_settings;
-use crate::stdin::{read_worktree_hook_path, StdinReader};
-use std::path::Path;
+use vibe_core::progress::ProgressTracker;
+use vibe_core::prompt::Prompt;
+use vibe_core::settings::{RepoResolver, VibeSettings};
+use vibe_core::settings_io::load_user_settings;
+use vibe_core::stdin::{read_worktree_hook_path, StdinReader};
+use vibe_core::{Outcome, ProcessControl};
 
 /// Flags controlling a `clean` run.
 #[derive(Debug, Clone, Default)]
@@ -584,8 +584,8 @@ where
     // never reach the removal logic.
     let known = get_worktree_list(deps.git)?;
     let contained = known.iter().any(|w| {
-        crate::git::lexical_normalize_path(&w.path)
-            == crate::git::lexical_normalize_path(&worktree_path)
+        vibe_core::git::lexical_normalize_path(&w.path)
+            == vibe_core::git::lexical_normalize_path(&worktree_path)
     });
     if !contained {
         warn_log(

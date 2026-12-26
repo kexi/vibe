@@ -8,9 +8,9 @@
 //! block, which we handle ourselves.
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use vibe_core::commands::list::ListSort;
+use vibe_commands::list::ListSort;
 use vibe_core::duration::parse_duration;
-use vibe_core::shell::EvalDialect;
+use vibe_shell::EvalDialect;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -42,8 +42,8 @@ pub struct Cli {
 
 /// clap mirror of [`EvalDialect`].
 ///
-/// Why not derive `ValueEnum` on `vibe_core::shell::EvalDialect` directly:
-/// vibe-core has no clap dependency and must stay CLI-framework free, so the
+/// Why not derive `ValueEnum` on `vibe_shell::EvalDialect` directly:
+/// vibe-shell has no clap dependency and must stay CLI-framework free, so the
 /// parsing surface lives in the binary and converts across the boundary.
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum EvalDialectArg {
@@ -277,7 +277,7 @@ pub struct ShellSetupArgs {
 /// Ported from `packages/core/src/commands/cli-flags-consistency.test.ts`. The
 /// TS cross-checked `parseArgsOptions` against `completion-spec.ts`; here we walk
 /// the clap `Cli` definition and assert it agrees with
-/// `vibe_core::completion::{SUBCOMMANDS, GLOBAL_FLAGS}`.
+/// `vibe_shell::completion::{SUBCOMMANDS, GLOBAL_FLAGS}`.
 ///
 /// Two layers of checks:
 /// - The *global pool* checks (`every_clap_flag_*`, `every_completion_flag_*`,
@@ -295,7 +295,7 @@ mod consistency_tests {
     use super::Cli;
     use clap::CommandFactory;
     use std::collections::{BTreeMap, BTreeSet};
-    use vibe_core::completion::{GLOBAL_FLAGS, SUBCOMMANDS};
+    use vibe_shell::completion::{GLOBAL_FLAGS, SUBCOMMANDS};
 
     /// Internal flags intentionally excluded from the completion spec.
     const INTERNAL_FLAGS_NOT_EXPOSED: &[&str] = &["claude-code-worktree-hook", "eval-dialect"];
@@ -350,7 +350,7 @@ mod consistency_tests {
 
     fn completion_shorts() -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
-        let mut add = |f: &vibe_core::completion::FlagSpec| {
+        let mut add = |f: &vibe_shell::completion::FlagSpec| {
             if let Some(s) = f.short {
                 map.insert(f.long.to_string(), s.to_string());
             }
@@ -464,7 +464,7 @@ mod consistency_tests {
     fn eval_dialect_spellings_match_the_core_vocabulary() {
         use clap::ValueEnum;
         use std::collections::BTreeSet;
-        use vibe_core::shell::EvalDialect;
+        use vibe_shell::EvalDialect;
 
         for variant in super::EvalDialectArg::value_variants() {
             let value = variant
@@ -499,7 +499,7 @@ mod consistency_tests {
     fn list_sort_candidates_match_the_clap_value_enum() {
         use clap::ValueEnum;
         use std::collections::BTreeSet;
-        use vibe_core::completion::SUBCOMMANDS;
+        use vibe_shell::completion::SUBCOMMANDS;
 
         let clap_values: BTreeSet<String> = super::ListSortArg::value_variants()
             .iter()
