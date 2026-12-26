@@ -336,7 +336,7 @@ they never print one.
   without breaking
   `add_phase`/`add_task`/`start_task`/`complete_task`/`fail_task`/`start`/`finish`.
 
-### Status Indicators (`commands/verify.rs`)
+### Status Indicators (`vibe-commands/src/verify.rs`)
 
 ```
 Status: ✅ TRUSTED                        # success_log
@@ -438,7 +438,7 @@ rust/crates/
 ```
 
 Testing tiers: inline `#[cfg(test)]` unit tests with `Fake*` seams (big suites split
-into `commands/start_tests.rs`, `commands/clean_tests.rs`);
+into `vibe-commands/src/start_tests.rs`, `vibe-commands/src/clean_tests.rs`);
 `rust/crates/vibe/tests/eval_contract.rs` spawning the real binary with stdout/stderr on
 separate pipes; `packages/e2e/` (vitest + node-pty against the debug binary,
 `VIBE_FORCE_INTERACTIVE=1`, `helpers/pty.ts`).
