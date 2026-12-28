@@ -156,13 +156,13 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 vibe 会根据你的系统自动选择最佳的复制策略：
 
-| 策略             | 使用场景                    | 平台        |
-| ---------------- | --------------------------- | ----------- |
-| Clone (CoW)      | APFS 上的目录复制           | macOS       |
-| Clone (reflink)  | Btrfs/XFS 上的目录复制      | Linux       |
-| rsync            | 无法使用 clone 时的目录复制 | macOS/Linux |
-| robocopy (`/MT`) | 目录复制                    | Windows     |
-| Standard         | 文件复制，或作为兜底方案    | 全部        |
+| 策略             | 使用场景                     | 平台    |
+| ---------------- | ---------------------------- | ------- |
+| Clone (CoW)      | APFS 上的目录复制            | macOS   |
+| Native           | 目录复制，Btrfs/XFS 上为 CoW | Linux   |
+| rsync            | 无法使用 clone 时的目录复制  | macOS   |
+| robocopy (`/MT`) | 目录复制                     | Windows |
+| Standard         | 文件复制，或作为兜底方案     | 全部    |
 
 **工作原理：**
 

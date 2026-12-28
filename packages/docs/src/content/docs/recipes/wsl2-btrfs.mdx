@@ -5,9 +5,9 @@ sidebar:
   order: 5
 ---
 
-Inside WSL2, vibe runs as Linux and automatically picks the `clone` (`cp --reflink`) or `rsync` [copy strategy](/configuration/vibe-toml/#copy-performance-optimization) — no configuration needed. But the WSL2 root filesystem is always **ext4**, which does not support reflink, so `cp --reflink=auto` silently falls back to a full copy.
+Inside WSL2, vibe runs as Linux and automatically picks the `native` [copy strategy](/configuration/vibe-toml/#copy-performance-optimization) — no configuration needed. But the WSL2 root filesystem is always **ext4**, which does not support reflink, so every copy there is a full copy.
 
-To get real Copy-on-Write in WSL2, mount a separate **btrfs** volume and keep your project (e.g. `node_modules`) on it. Once the project lives on btrfs, vibe's existing `clone` strategy produces instant CoW copies automatically.
+To get real Copy-on-Write in WSL2, mount a separate **btrfs** volume and keep your project (e.g. `node_modules`) on it. Once the project lives on btrfs, the same strategy shares data blocks instead of copying them.
 
 ## Why the WSL root can't do CoW
 

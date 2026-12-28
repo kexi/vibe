@@ -411,19 +411,19 @@ dirs = [
 
 Vibe 会根据你的系统自动选择最佳的复制策略：
 
-| 策略            | 使用条件                    | 平台        |
-| --------------- | --------------------------- | ----------- |
-| Clone (CoW)     | APFS 上的原生 clonefile()   | macOS       |
-| Clone (reflink) | Btrfs/XFS 上的目录复制      | Linux       |
-| rsync           | 无法使用 clone 时的目录复制 | macOS/Linux |
-| Standard        | 文件复制，或作为兜底方案    | 全部        |
+| 策略        | 使用条件                     | 平台  |
+| ----------- | ---------------------------- | ----- |
+| Clone (CoW) | APFS 上的原生 clonefile()    | macOS |
+| Native      | 目录复制，Btrfs/XFS 上为 CoW | Linux |
+| rsync       | 无法使用 clone 时的目录复制  | macOS |
+| Standard    | 文件复制，或作为兜底方案     | 全部  |
 
 **工作原理：**
 
 - **文件复制**：始终使用原生的 `copyFile()`，以获得最佳的单文件性能
 - **目录复制**：自动使用当前可用的最快方式：
   - 在使用 APFS 的 macOS 上：使用原生 `clonefile()` 系统调用（已内置于二进制文件中）实现瞬时 CoW 克隆。如果不可用，则回退到 `cp -cR`
-  - 在使用 Btrfs/XFS 的 Linux 上：使用 `cp --reflink=auto` 进行 CoW 克隆
+  - 在 Linux 上：使用多个线程复制，在 Btrfs/XFS 上共享数据块（CoW）
   - 如果 CoW 不可用，则回退到 rsync 或标准复制
 
 **优势：**

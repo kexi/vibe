@@ -1,11 +1,11 @@
-//! The five copy strategies and the [`CopyExecutor`] that selects among them.
+//! The copy strategies and the [`CopyExecutor`] that selects among them.
 //!
 //! Ported from `utils/copy/strategies/*.ts` and `utils/copy/index.ts`
 //! (`CopyService`). Every external command uses `std::process::Command` directly
 //! (NO shell), with the EXACT argv approved in the design review (finding #6):
 //!
 //! - Clone (cp): macOS `cp -cR -- <src> <dest>` (dir) / `cp -c -- <src> <dest>`
-//!   (file); Linux `cp -r --reflink=auto -- <src> <dest>` (dir) /
+//!   (file); other unix `cp -r --reflink=auto -- <src> <dest>` (dir) /
 //!   `cp --reflink=auto -- <src> <dest>` (file). `--` ends option parsing.
 //! - Rsync: `rsync -a -- <src>/ <dest>` (dir, trailing slash on src) /
 //!   `rsync -a -- <src> <dest>` (file).
@@ -13,7 +13,7 @@
 //!   (no `--`; instead src/dest are asserted absolute before spawning);
 //!   exit code < 8 == success.
 //! - Standard: `std::fs::copy` (file) / a recursive copy (dir).
-//! - Clonefile (native): delegates to the [`super::native::NativeClone`]; a
+//! - Clonefile (macOS) / Native (Linux): delegate to the [`super::native::NativeClone`]; a
 //!   symlink rejection (`UnsupportedFileType`) is a HARD error that does NOT fall
 //!   back (finding #5); only ENOTSUP/unavailable (`Failed`) falls back.
 //!
@@ -273,7 +273,8 @@ impl<'a, N: NativeClone> RealCopyExecutor<'a, N> {
     ///
     /// Priority (TS `CopyService.getDirectoryStrategy`):
     /// - macOS: native(clonefile, dir-capable) → clone(cp -c) → rsync → standard
-    /// - Linux: clone(cp --reflink) → rsync → standard
+    /// - Linux: native (parallel reflink-or-copy)
+    /// - other unix: clone(cp --reflink) → rsync → standard
     /// - Windows: robocopy → standard
     pub fn new<P: CapabilityProbe>(native: &'a N, probe: &P) -> Self {
         let selected = select_directory_strategy(native, probe);
@@ -299,14 +300,19 @@ fn select_directory_strategy<N: NativeClone, P: CapabilityProbe>(
         return CopyStrategyKind::Standard;
     }
 
-    // macOS: native clonefile first, but only if it supports directory cloning.
+    // Native first, wherever it handles directories. It needs no probe, so the
+    // `cp` test copy below is not run at all on macOS and Linux.
     // Through `is_darwin` like every other macOS test in the subsystem, so a
     // change to the platform vocabulary cannot leave selection and argv disagreeing.
-    if is_darwin(platform) && native.is_available() && native.supports_directory() {
-        return CopyStrategyKind::Clonefile;
+    if native.is_available() && native.supports_directory() {
+        return if is_darwin(platform) {
+            CopyStrategyKind::Clonefile
+        } else {
+            CopyStrategyKind::Native
+        };
     }
 
-    // macOS + Linux: cp clone, then rsync, then standard.
+    // Everything else: cp clone, then rsync, then standard.
     if probe.supports_cp_clone() {
         return CopyStrategyKind::Clone;
     }
@@ -336,7 +342,7 @@ impl<N: NativeClone> CopyExecutor for RealCopyExecutor<'_, N> {
         let dest_preexisting = std::fs::symlink_metadata(dest).is_ok();
 
         let result = match self.selected {
-            CopyStrategyKind::Clonefile => {
+            CopyStrategyKind::Clonefile | CopyStrategyKind::Native => {
                 // Every other strategy creates the destination's parent before
                 // writing; clonefile needs it too, and needs it MORE, because
                 // its absence is a soft ENOENT that silently demotes the copy to
@@ -538,8 +544,17 @@ mod tests {
     }
 
     #[test]
-    fn linux_uses_cp_clone_then_rsync_then_standard() {
+    fn linux_prefers_the_native_directory_copy_without_probing() {
         let native = FakeNative::linux();
+        let probe = CountingProbe::new(true);
+        let exec = RealCopyExecutor::new(&native, &probe);
+        assert_eq!(exec.directory_strategy(), CopyStrategyKind::Native);
+        assert_eq!(*probe.calls.borrow(), 0, "no `cp` probe may be spawned");
+    }
+
+    #[test]
+    fn without_native_support_cp_clone_then_rsync_then_standard() {
+        let native = FakeNative::unavailable();
         // cp clone available → Clone.
         let exec = RealCopyExecutor::new(&native, &FakeProbe::none().with_cp_clone(true));
         assert_eq!(exec.directory_strategy(), CopyStrategyKind::Clone);
@@ -551,14 +566,6 @@ mod tests {
         // nothing → Standard.
         let exec = RealCopyExecutor::new(&native, &FakeProbe::none());
         assert_eq!(exec.directory_strategy(), CopyStrategyKind::Standard);
-    }
-
-    #[test]
-    fn linux_never_picks_native_even_if_available() {
-        // FakeNative::linux() is available but supports_directory()==false.
-        let native = FakeNative::linux();
-        let exec = RealCopyExecutor::new(&native, &FakeProbe::none().with_cp_clone(true));
-        assert_ne!(exec.directory_strategy(), CopyStrategyKind::Clonefile);
     }
 
     // --- G-12: Windows robocopy strategy selection (host-independent) ---
@@ -620,7 +627,7 @@ mod tests {
         fx.write("d1/f.txt", "a");
         fx.write("d2/f.txt", "b");
 
-        let native = FakeNative::linux();
+        let native = FakeNative::unavailable();
         let probe = CountingProbe::new(true); // cp clone available.
         let exec = RealCopyExecutor::new(&native, &probe);
         // Selection happened exactly once, during construction.
@@ -983,7 +990,7 @@ mod tests {
     fn standard_file_and_dir_copy_work() {
         let fx = Fixture::new();
         fx.write("a/file.txt", "data");
-        let native = FakeNative::linux();
+        let native = FakeNative::unavailable();
         let exec = RealCopyExecutor::new(&native, &FakeProbe::none()); // Standard.
         assert_eq!(exec.directory_strategy(), CopyStrategyKind::Standard);
 

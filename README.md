@@ -412,19 +412,19 @@ dirs = [
 
 Vibe automatically selects the best copy strategy based on your system:
 
-| Strategy        | When Used                             | Platform    |
-| --------------- | ------------------------------------- | ----------- |
-| Clone (CoW)     | Native clonefile() on APFS            | macOS       |
-| Clone (reflink) | Directory copy on Btrfs/XFS           | Linux       |
-| rsync           | Directory copy when clone unavailable | macOS/Linux |
-| Standard        | File copy, or fallback                | All         |
+| Strategy    | When Used                             | Platform |
+| ----------- | ------------------------------------- | -------- |
+| Clone (CoW) | Native clonefile() on APFS            | macOS    |
+| Native      | Directory copy, CoW on Btrfs/XFS      | Linux    |
+| rsync       | Directory copy when clone unavailable | macOS    |
+| Standard    | File copy, or fallback                | All      |
 
 **How it works:**
 
 - **File copy**: Always uses native `copyFile()` for best single-file performance
 - **Directory copy**: Automatically uses the fastest available method:
   - On macOS with APFS: Uses the native `clonefile()` syscall (built into the binary) for instant CoW cloning. Falls back to `cp -cR` if unavailable
-  - On Linux with Btrfs/XFS: Uses `cp --reflink=auto` for CoW cloning
+  - On Linux: Copies on several threads, sharing data blocks (CoW) on Btrfs/XFS
   - Falls back to rsync or standard copy if CoW is unavailable
 
 **Benefits:**
