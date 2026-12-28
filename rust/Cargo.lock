@@ -1094,6 +1094,7 @@ version = "4.2.1"
 dependencies = [
  "globset",
  "libc",
+ "sha2",
  "vibe-core",
  "vibe-git",
  "vibe-native",
