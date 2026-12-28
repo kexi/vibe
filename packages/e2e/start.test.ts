@@ -827,7 +827,7 @@ symlink = [".turbo"]
         join(repoPath, ".vibe.toml"),
         `
 [copy]
-dirs = ["node_modules"]
+dirs = ["**/node_modules"]
 prewarm = true
 `,
       );
@@ -866,6 +866,7 @@ prewarm = true
         { timeout: 10_000, errorMessage: "No prepared clone was published" },
       );
 
+      // The glob must not match the clone in `.git` either, which made this fail.
       expect(await start("second")).toContain(message);
       expect(dependencyOf("second")).toBe("dep\n");
     },
