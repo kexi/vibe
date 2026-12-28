@@ -8,6 +8,7 @@
 
 use vibe_commands::clean::{clean_command, CleanDeps, CleanFlags};
 use vibe_commands::list::ListOptions;
+use vibe_commands::prewarm::prewarm_command;
 use vibe_commands::scratch::scratch_command;
 use vibe_commands::start::{start_command, StartDeps, StartFlags};
 use vibe_commands::StartCommand;
@@ -206,6 +207,7 @@ fn with_start_deps<T>(
     let probe = RealProbe;
     let executor = RealCopyExecutor::new(&native, &probe);
     let symlink_creator = RealSymlinkCreator;
+    let spawner = RealBackgroundSpawner;
 
     let mut indicatif = None;
     let mut null = None;
@@ -221,10 +223,17 @@ fn with_start_deps<T>(
         hook_runner: &hook_runner,
         executor: &executor,
         symlink_creator: &symlink_creator,
+        spawner: &spawner,
         tracker,
         version: version::VERSION,
     };
     body(&deps)
+}
+
+/// `vibe __prewarm`: what `vibe start` leaves running in the background.
+pub fn prewarm(source_root: &str, directories: &[String]) -> Result<Outcome> {
+    let executor = RealCopyExecutor::new(&RealNativeClone, &RealProbe);
+    prewarm_command(&executor, source_root, directories)
 }
 
 /// Which copy sources a run opts into, beyond the configured `[copy]` patterns.

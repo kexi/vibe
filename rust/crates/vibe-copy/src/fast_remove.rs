@@ -47,6 +47,10 @@ impl BackgroundSpawner for RealBackgroundSpawner {
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null());
+        // A Ctrl-C at the shell prompt signals the shell's whole process group,
+        // which the child would otherwise still belong to.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         // Spawn and DROP the child (do not wait). On Unix the `sh -c '... &'`
         // script backgrounds the actual `rm` and returns immediately.
         let _ = command.spawn();

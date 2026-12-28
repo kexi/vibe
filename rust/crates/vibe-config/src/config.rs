@@ -91,6 +91,10 @@ pub struct CopyConfig {
     /// Opt-in; `None` means off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modified: Option<bool>,
+    /// Keep a clone of each `dirs` entry ready for the next `vibe start`.
+    /// Opt-in; `None` means off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prewarm: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -296,16 +300,13 @@ pub fn merge_configs(base: &VibeConfig, local: &VibeConfig) -> VibeConfig {
         .and_then(|c| c.concurrency)
         .or_else(|| base.copy.as_ref().and_then(|c| c.concurrency));
     // Scalar toggles: local wins when set, otherwise the base value carries.
-    let untracked = local
-        .copy
-        .as_ref()
-        .and_then(|c| c.untracked)
-        .or_else(|| base.copy.as_ref().and_then(|c| c.untracked));
-    let modified = local
-        .copy
-        .as_ref()
-        .and_then(|c| c.modified)
-        .or_else(|| base.copy.as_ref().and_then(|c| c.modified));
+    let toggle = |get: fn(&CopyConfig) -> Option<bool>| {
+        let read = |config: &VibeConfig| config.copy.as_ref().and_then(get);
+        read(local).or_else(|| read(base))
+    };
+    let untracked = toggle(|c| c.untracked);
+    let modified = toggle(|c| c.modified);
+    let prewarm = toggle(|c| c.prewarm);
 
     if merged_files.is_some()
         || merged_dirs.is_some()
@@ -313,6 +314,7 @@ pub fn merge_configs(base: &VibeConfig, local: &VibeConfig) -> VibeConfig {
         || concurrency.is_some()
         || untracked.is_some()
         || modified.is_some()
+        || prewarm.is_some()
     {
         merged.copy = Some(CopyConfig {
             files: merged_files,
@@ -321,6 +323,7 @@ pub fn merge_configs(base: &VibeConfig, local: &VibeConfig) -> VibeConfig {
             concurrency,
             untracked,
             modified,
+            prewarm,
             ..CopyConfig::default()
         });
     }
@@ -882,6 +885,24 @@ mod tests {
         let merged = merge_configs(&base, &local).copy.unwrap();
         assert_eq!(merged.untracked, Some(false), "local wins when set");
         assert_eq!(merged.modified, Some(true), "base carries when local omits");
+    }
+
+    #[test]
+    fn prewarm_can_be_turned_on_or_off_locally() {
+        let with = |prewarm| VibeConfig {
+            copy: Some(CopyConfig {
+                prewarm,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let parsed = parse_fields("[copy]\nprewarm = true\n", "/p");
+        assert_eq!(parsed, with(Some(true)));
+
+        let merged = |base, local| merge_configs(&with(base), &with(local)).copy;
+        assert_eq!(merged(None, Some(true)), with(Some(true)).copy);
+        assert_eq!(merged(Some(true), Some(false)), with(Some(false)).copy);
+        assert_eq!(merged(Some(true), None), with(Some(true)).copy);
     }
 
     #[test]

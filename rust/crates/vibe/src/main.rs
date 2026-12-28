@@ -175,6 +175,7 @@ fn dispatch(
         Command::ShellSetup(args) => {
             commands::shell_setup(args.shell.as_deref(), args.with_completion, opts)
         }
+        Command::Prewarm(args) => commands::prewarm(&args.source_root, &args.directories),
     }
 }
 

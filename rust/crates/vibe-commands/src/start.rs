@@ -43,6 +43,7 @@
 //! generic type params; the heavier copy/hook/progress/native seams are `&dyn`
 //! to keep the generic surface from exploding.
 
+use crate::prewarm;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use vibe_config::config::VibeConfig;
@@ -55,10 +56,12 @@ use vibe_copy::copy::symlink::{create_symlinks, SymlinkCreator};
 use vibe_copy::copy_runner::{
     copy_directories, copy_files, copy_resolved_files, resolve_copy_concurrency,
 };
+use vibe_copy::fast_remove::BackgroundSpawner;
 use vibe_copy::git_copy::{
     collect_git_copy_files, resolve_selection, GitCopyConfig, GitCopySelection,
 };
 use vibe_copy::glob::expand_copy_patterns;
+use vibe_copy::prewarm::{PrewarmSession, PrewarmedExecutor};
 use vibe_core::error::{Result, VibeError};
 use vibe_core::io::Io;
 use vibe_core::output::{
@@ -131,6 +134,8 @@ where
     /// symlink creation is a cheap metadata operation run sequentially, unlike
     /// the fanned-out directory copies.
     pub symlink_creator: &'a dyn SymlinkCreator,
+    /// Runs the `[copy] prewarm` refill after this process has exited.
+    pub spawner: &'a dyn BackgroundSpawner,
     pub tracker: &'a (dyn ProgressTracker + Sync),
     pub version: &'a str,
 }
@@ -143,6 +148,8 @@ struct ConfigAndHooks {
     copy_untracked: bool,
     copy_modified: bool,
     dry_run: bool,
+    /// Prepared clones whose check already runs (see [`begin_prewarm_early`]).
+    prewarm: Option<PrewarmSession>,
     /// Carried so the hook-failure summary can honour `--quiet`. `run_config_*`
     /// deliberately has no `OutputOptions` param of its own (TS parity: the inner
     /// copy/hook helpers own their progress output), so the one message that must
@@ -298,6 +305,15 @@ where
         },
     )?;
 
+    let mut prewarm = begin_prewarm_early(
+        deps,
+        config.as_ref(),
+        &repo_root,
+        &worktree_path,
+        flags,
+        opts,
+    );
+
     let conflict = check_worktree_conflict(deps.git, &worktree_path, branch_name)?;
 
     if conflict.conflict_type == ConflictType::SameBranch {
@@ -322,7 +338,8 @@ where
             flags,
             opts,
         )? {
-            ConflictDecision::Continue => {}
+            // The user may have taken a while to answer: check the source again.
+            ConflictDecision::Continue => prewarm = None,
             ConflictDecision::Done(outcome) => return Ok(outcome),
         }
     }
@@ -365,6 +382,7 @@ where
             copy_untracked: flags.copy_untracked,
             copy_modified: flags.copy_modified,
             dry_run: flags.dry_run,
+            prewarm,
             opts,
         },
     )?;
@@ -387,6 +405,39 @@ where
     }
 
     Ok(Outcome::cd(worktree_path))
+}
+
+/// Start checking prepared clones while git looks for conflicts and creates the
+/// worktree, so that the check has usually finished by the time the copy asks
+/// for its result.
+///
+/// `None` leaves it to [`run_config_body`] to start one. That is required when
+/// anything runs before the copy that may still change the source: a `pre_start`
+/// hook (often a package install), or a submodule config's hooks.
+fn begin_prewarm_early<I, G, R, S, P, Sr>(
+    deps: &StartDeps<I, G, R, S, P, Sr>,
+    config: Option<&VibeConfig>,
+    repo_root: &str,
+    worktree_path: &str,
+    flags: &StartFlags,
+    opts: OutputOptions,
+) -> Option<PrewarmSession>
+where
+    I: Io,
+    G: GitRunner,
+    R: RepoResolver,
+    S: ScriptRunner,
+    P: Prompt,
+    Sr: StdinReader,
+{
+    let config = config.filter(|config| prewarm::is_enabled(config))?;
+    let pre_start = config.hooks.as_ref().and_then(|h| h.pre_start.as_deref());
+    let runs_pre_start = !flags.no_hooks && pre_start.is_some_and(|hooks| !hooks.is_empty());
+    let has_submodules = submodule_config_paths(config).is_some_and(|paths| !paths.is_empty());
+    if flags.no_copy || flags.dry_run || runs_pre_start || has_submodules {
+        return None;
+    }
+    prewarm::begin(deps.io, repo_root, worktree_path, opts)
 }
 
 fn run_create_worktree_with_progress<I, G, R, S, P, Sr>(
@@ -563,6 +614,7 @@ where
             copy_untracked: flags.copy_untracked,
             copy_modified: flags.copy_modified,
             dry_run: false,
+            prewarm: None,
             opts,
         },
     )?;
@@ -613,6 +665,7 @@ where
                 copy_untracked: flags.copy_untracked,
                 copy_modified: flags.copy_modified,
                 dry_run: true,
+                prewarm: None,
                 opts,
             },
         )?;
@@ -648,6 +701,7 @@ where
             copy_untracked: flags.copy_untracked,
             copy_modified: flags.copy_modified,
             dry_run: false,
+            prewarm: None,
             opts,
         },
     )?;
@@ -758,6 +812,7 @@ where
             copy_untracked: flags.copy_untracked,
             copy_modified: flags.copy_modified,
             dry_run: false,
+            prewarm: None,
             opts,
         },
     )?;
@@ -927,6 +982,9 @@ where
     let git_copy_files =
         collect_git_copy_files(deps.io, deps.git, copy_source_root, git_selection)?;
 
+    // What to keep prepared for the next start, once everything here is done.
+    let mut refill = None;
+
     // symlink shared directories, then copy files + directories.
     if !options.skip_copy {
         let symlinks = config
@@ -1008,11 +1066,30 @@ where
         if !dirs.is_empty() {
             let concurrency =
                 resolve_copy_concurrency(deps.io, config.copy.as_ref().and_then(|c| c.concurrency));
+            let late_session;
+            let session = if options.dry_run || !prewarm::is_enabled(config) {
+                None
+            } else if let Some(early) = options
+                .prewarm
+                .as_ref()
+                .filter(|early| early.source_root() == Path::new(copy_source_root))
+            {
+                Some(early)
+            } else {
+                late_session =
+                    prewarm::begin(deps.io, copy_source_root, worktree_path, options.opts);
+                late_session.as_ref()
+            };
+            let prewarmed = session.map(|s| PrewarmedExecutor::new(s, deps.executor));
+            let executor: &(dyn CopyExecutor + Sync) = match &prewarmed {
+                Some(prewarmed) => prewarmed,
+                None => deps.executor,
+            };
             // The injected `&dyn CopyExecutor` / `&dyn ProgressTracker` are
             // Send+Sync at the trait-object level; copy_directories needs Sync.
             let res = copy_directories(
                 deps.io,
-                &deps.executor,
+                &executor,
                 &deps.tracker,
                 dirs,
                 &symlinked,
@@ -1026,6 +1103,21 @@ where
                 // bubbling out of runConfigAndHooks in the TS).
                 return Err(VibeError::FileSystem(e));
             }
+            if let Some(prewarmed) = &prewarmed {
+                for directory in prewarmed.adopted() {
+                    let directory = sanitize_for_display(&directory);
+                    verbose_log(
+                        deps.io,
+                        &format!("Used the prepared clone of {directory}"),
+                        options.opts,
+                    );
+                }
+                refill = Some(prewarmed.requested());
+            }
+        }
+        if refill.is_none() && !options.dry_run {
+            // The option was turned off, or there is nothing left to copy.
+            prewarm::delete_prepared(deps.spawner, copy_source_root);
         }
     }
 
@@ -1046,6 +1138,11 @@ where
             ),
             options.opts,
         )?;
+    }
+
+    // Last, so that it competes with none of the user's own work above.
+    if let Some(directories) = refill {
+        prewarm::refill_in_background(deps.spawner, copy_source_root, &directories);
     }
 
     Ok(Provisioning::Provisioned)
@@ -1569,6 +1666,15 @@ where
         opts,
     );
 
+    let mut prewarm = begin_prewarm_early(
+        deps,
+        config.as_ref(),
+        &repo_root,
+        &worktree_path,
+        flags,
+        opts,
+    );
+
     let conflict = check_worktree_conflict(deps.git, &worktree_path, &branch_name)?;
 
     if conflict.conflict_type == ConflictType::SameBranch {
@@ -1597,6 +1703,7 @@ where
                 copy_untracked: flags.copy_untracked,
                 copy_modified: flags.copy_modified,
                 dry_run: flags.dry_run,
+                prewarm: None,
                 opts,
             },
         ) {
@@ -1613,6 +1720,7 @@ where
     if conflict.has_conflict {
         // Different branch at same path — force remove and recreate.
         remove_worktree(deps.git, &worktree_path, true)?;
+        prewarm = None;
     }
 
     let create_opts = CreateWorktreeOptions {
@@ -1666,6 +1774,7 @@ where
             copy_untracked: flags.copy_untracked,
             copy_modified: flags.copy_modified,
             dry_run: flags.dry_run,
+            prewarm,
             opts,
         },
     ) {
