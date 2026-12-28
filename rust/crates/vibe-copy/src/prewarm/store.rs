@@ -28,7 +28,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vibe_git::git::common_git_dir;
 use vibe_native::tree_walk::visit_tree;
 
-const DIRECTORY: &str = "vibe-prewarm";
+/// Name of the store inside the common git directory.
+pub(crate) const DIRECTORY: &str = "vibe-prewarm";
 const MANIFEST_HEADER: &str = "vibe-prewarm 1";
 
 /// A claim is renamed away within milliseconds; one this old was abandoned by a
@@ -162,6 +163,11 @@ impl PrewarmStore {
         let Some(source) = Source::new(source_root, relative) else {
             return false;
         };
+        // A rename onto an empty directory would succeed and drop its metadata.
+        // Asked first, so that a clone that cannot be used this time survives.
+        if fs::symlink_metadata(dest).is_ok() {
+            return false;
+        }
         let claim = self.unique(&format!("claim-{}", seconds_since_epoch()));
         // From here on the entry is ours: a concurrent `take` fails right here.
         if fs::rename(self.root.join(source.key()), &claim).is_err() {
@@ -169,9 +175,7 @@ impl PrewarmStore {
         }
         let is_current = Manifest::read(&claim)
             .is_some_and(|m| m.source == source && m.digest == current.digest());
-        // A rename onto an empty directory would succeed and drop its metadata.
-        let is_free = fs::symlink_metadata(dest).is_err();
-        let taken = is_current && is_free && fs::rename(claim.join("tree"), dest).is_ok();
+        let taken = is_current && fs::rename(claim.join("tree"), dest).is_ok();
         if taken {
             let _ = fs::remove_dir_all(&claim);
         } else {
@@ -466,6 +470,7 @@ mod tests {
         repo.fx.mkdir("dest");
         assert!(!repo.take("node_modules", "dest"));
         assert_eq!(fs::read_dir(repo.fx.join("dest")).unwrap().count(), 0);
+        assert!(repo.take("node_modules", "elsewhere"), "the clone survives");
     }
 
     #[test]

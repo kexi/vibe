@@ -18,12 +18,13 @@
 //! `onlyFiles` semantics for [`expand_copy_patterns`] and `onlyDirectories` for
 //! [`expand_directory_patterns`].
 
+use crate::prewarm;
 use globset::{Glob, GlobMatcher};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use vibe_core::io::Io;
 use vibe_core::output::warn_log;
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 /// What kind of filesystem entries a pattern expansion keeps.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,6 +64,19 @@ fn is_safe_pattern(pattern: &str) -> bool {
     true
 }
 
+/// Whether `entry` is the repository's own `.git`, or the prepared clones in the
+/// `.git` of a repository nested below it.
+///
+/// It is git's (and vibe's) bookkeeping, not part of the worktree: the new
+/// worktree has a `.git` of its own, so nothing in it can or should be copied.
+/// The rest of a nested `.git` does belong to the nested repository and is kept.
+fn is_git_directory(entry: &DirEntry) -> bool {
+    (entry.depth() == 1 && entry.file_name() == ".git")
+        || entry
+            .path()
+            .ends_with(Path::new(".git").join(prewarm::DIRECTORY))
+}
+
 /// Walk `repo_root` and collect repo-relative paths of `kind` matching `matcher`,
 /// applying the symlink-entry rejection + canonical-containment guards.
 ///
@@ -83,7 +97,10 @@ fn walk_matches(
     // follow_links(false): never traverse INTO a symlinked directory (the walk
     // would otherwise descend through a committed symlink and enumerate files
     // outside the repo).
-    let mut walk = WalkDir::new(repo_root).follow_links(false).into_iter();
+    let mut walk = WalkDir::new(repo_root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|entry| !is_git_directory(entry));
     // `while let` rather than a `for`/`filter_map` chain: pruning needs the
     // iterator itself (`skip_current_dir`) from inside the loop body.
     while let Some(entry) = walk.next() {
@@ -135,7 +152,12 @@ fn walk_matches(
         }
 
         // Asked after every guard above, so a rejected entry never prunes.
-        let prune = kind == EntryKind::Directories && is_copied_whole(&rel_str);
+        // `file_type()` is what the walk itself saw: if the entry only became a
+        // directory since, it was not entered and `skip_current_dir` would skip
+        // the rest of its PARENT.
+        let prune = kind == EntryKind::Directories
+            && entry.file_type().is_dir()
+            && is_copied_whole(&rel_str);
         if seen.insert(rel_str.clone()) {
             out.push(rel_str);
         }
@@ -520,5 +542,24 @@ mod tests {
             expand_copy_patterns(&io, &pats(&[&absolute_glob]), fx.path().to_str().unwrap());
         assert!(files.is_empty());
         assert!(io.stderr_text().contains("Skipping invalid pattern"));
+    }
+
+    #[test]
+    fn globs_never_match_inside_the_git_directory() {
+        let fx = Fixture::new();
+        fx.write(".git/config", "");
+        fx.write(".git/refs/heads/node_modules/x", "");
+        fx.write("app/config", "");
+        fx.write("app/node_modules/x", "");
+        fx.write("app/.git/vibe-prewarm/0/tree/node_modules/x", "");
+        let files = expand_copy_patterns(
+            &FakeIo::new(),
+            &pats(&["**/config"]),
+            fx.path().to_str().unwrap(),
+        );
+        let files: Vec<String> = files.iter().map(to_slash).collect();
+        assert_eq!(files, ["app/config"]);
+        let dirs = expand_dirs(&fx, &["**/node_modules", ".g*"], &|_| true);
+        assert_eq!(dirs, ["app/node_modules"]);
     }
 }

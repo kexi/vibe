@@ -17,3 +17,5 @@ mod store;
 pub use fingerprint::Fingerprint;
 pub use session::{PrewarmSession, PrewarmedExecutor};
 pub use store::PrewarmStore;
+
+pub(crate) use store::DIRECTORY;
