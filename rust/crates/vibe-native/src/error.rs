@@ -30,8 +30,12 @@ pub enum CloneError {
     #[error("Unsupported file type: {file_type} (only regular files and directories are allowed)")]
     UnsupportedFileType { file_type: &'static str },
 
-    /// Native clone is not supported on this platform (e.g. directory cloning on
-    /// Linux, or any clone on a non macOS/Linux target). Distinct from
+    /// A directory copy stopped at the entry named in `message`.
+    #[error("Directory copy failed: {message}")]
+    TreeCopy { message: String },
+
+    /// Native clone is not supported on this platform (any clone on a non
+    /// macOS/Linux target). Distinct from
     /// [`CloneError::UnsupportedFileType`]: the caller MAY fall back to another
     /// strategy on this, but must NOT fall back on `UnsupportedFileType`.
     #[error("Native clone unsupported: {0}")]

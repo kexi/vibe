@@ -7,7 +7,8 @@
 //!
 //! The platform module is cfg-gated INSIDE this crate, so `vibe-copy` can depend
 //! on `vibe-native` unconditionally (no cfg in the consumer): on macOS it uses
-//! `clonefile`, on Linux `FICLONE`, elsewhere a stub that reports unavailable.
+//! `clonefile`, on Linux `FICLONE` (files) and a multi-threaded reflink-or-copy
+//! walk (directories), elsewhere a stub that reports unavailable.
 //!
 //! # Security Considerations (preserved EXACTLY from the original)
 //!
@@ -25,6 +26,7 @@
 //! does NOT canonicalize) — see `vibe-copy`'s `glob` containment guard.
 
 pub mod error;
+pub mod tree_walk;
 
 pub use error::{CloneError, CloneResult};
 
@@ -53,10 +55,11 @@ pub fn clone_file(src: &Path, dest: &Path) -> CloneResult<()> {
     platform::clone_file(src, dest)
 }
 
-/// Clone a directory using native Copy-on-Write.
+/// Clone a directory, sharing data blocks where the filesystem can.
 ///
-/// - macOS: `clonefile()` (supports directories)
-/// - Linux: unsupported (FICLONE is files only) → [`CloneError::Unsupported`]
+/// - macOS: `clonefile()` (supports directories; `dest` must not exist)
+/// - Linux: recreates the tree on several threads, reflinking each file on
+///   Btrfs/XFS and copying it elsewhere; merges into an existing `dest`
 /// - other: [`CloneError::Unsupported`]
 pub fn clone_directory(src: &Path, dest: &Path) -> CloneResult<()> {
     platform::clone_directory(src, dest)
@@ -67,7 +70,7 @@ pub fn is_available() -> bool {
     platform::is_available()
 }
 
-/// Whether directory cloning is supported (macOS clonefile: true; Linux: false).
+/// Whether [`clone_directory`] is supported (macOS and Linux).
 pub fn supports_directory() -> bool {
     platform::supports_directory()
 }
@@ -102,12 +105,8 @@ mod tests {
 
     #[test]
     fn directory_support_matches_platform() {
-        // macOS clonefile supports dirs; everything else does not.
-        if get_platform() == "darwin" {
-            assert!(supports_directory());
-        } else {
-            assert!(!supports_directory());
-        }
+        let expected = matches!(get_platform(), "darwin" | "linux");
+        assert_eq!(supports_directory(), expected);
     }
 
     #[test]

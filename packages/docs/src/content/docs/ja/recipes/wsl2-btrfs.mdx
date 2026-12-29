@@ -5,9 +5,9 @@ sidebar:
   order: 5
 ---
 
-WSL2 内では vibe は Linux として動作し、`clone`（`cp --reflink`）または `rsync` の[コピー戦略](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化)を自動的に選択します（設定不要）。しかし WSL2 のルートファイルシステムは常に **ext4** であり reflink に対応していないため、`cp --reflink=auto` は黙ってフルコピーにフォールバックします。
+WSL2 内では vibe は Linux として動作し、`native` [コピー戦略](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化)を自動的に選択します（設定不要）。しかし WSL2 のルートファイルシステムは常に **ext4** であり reflink に対応していないため、そこでのコピーは常にフルコピーになります。
 
-WSL2 で実 Copy-on-Write を得るには、別途 **btrfs** ボリュームをマウントし、プロジェクト（例: `node_modules`）をその上に置きます。プロジェクトが btrfs 上に乗れば、vibe の既存の `clone` 戦略が自動的に瞬時の CoW コピーを生成します。
+WSL2 で実 Copy-on-Write を得るには、別途 **btrfs** ボリュームをマウントし、プロジェクト（例: `node_modules`）をその上に置きます。プロジェクトが btrfs 上に乗れば、同じ戦略がデータをコピーせずにブロックを共有します。
 
 ## WSL ルートで CoW ができない理由
 

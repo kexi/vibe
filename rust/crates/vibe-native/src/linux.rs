@@ -1,7 +1,10 @@
-//! Linux implementation using FICLONE ioctl
+//! Linux implementation: FICLONE for single files, a parallel tree copy for
+//! directories.
 //!
 //! FICLONE creates a copy-on-write clone on filesystems that support it
-//! (Btrfs, XFS with reflink support). Only works for regular files.
+//! (Btrfs, XFS with reflink support). It only works for regular files, so
+//! [`clone_directory`] lives in [`tree`], which recreates the directory
+//! structure and shares or copies each file.
 //!
 //! # Security Considerations
 //!
@@ -13,16 +16,18 @@
 //!   - Device file access escalation
 //!   - Socket/FIFO exploitation
 //!
-//! Note: FICLONE only supports regular files, so directory cloning is not available.
-//!
 //! # OWASP References
 //! - A01:2021 - Broken Access Control (file type validation)
 
 use crate::error::{CloneError, CloneResult};
-use std::fs::{self, OpenOptions};
+use std::fs::{self, FileType, OpenOptions};
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
+
+mod tree;
+
+pub use tree::clone_directory;
 
 // FICLONE ioctl request code
 nix::ioctl_write_int!(ficlone, 0x94, 9);
@@ -36,20 +41,26 @@ nix::ioctl_write_int!(ficlone, 0x94, 9);
 /// - Access to device files (could leak system information)
 /// - Socket/FIFO manipulation
 fn validate_file_type(path: &Path) -> CloneResult<()> {
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|e| CloneError::from_errno("stat", e.raw_os_error().unwrap_or(0)))?;
-    let file_type = metadata.file_type();
-
-    // SECURITY: Only allow regular files (FICLONE does not support directories)
-    let is_regular_file = file_type.is_file();
-
-    if is_regular_file {
-        return Ok(());
+    match file_type_of(path)? {
+        // SECURITY: Only allow regular files (FICLONE does not support directories)
+        file_type if file_type.is_file() => Ok(()),
+        file_type => Err(unsupported(file_type)),
     }
+}
 
-    // Determine the file type for error message
+/// The type of `path` itself, never of a symlink's target.
+fn file_type_of(path: &Path) -> CloneResult<FileType> {
+    fs::symlink_metadata(path)
+        .map(|metadata| metadata.file_type())
+        .map_err(|e| CloneError::from_errno("stat", e.raw_os_error().unwrap_or(0)))
+}
+
+/// The hard error for a source type a clone must not touch.
+fn unsupported(file_type: FileType) -> CloneError {
     let type_name = if file_type.is_symlink() {
         "symlink"
+    } else if file_type.is_file() {
+        "regular file"
     } else if file_type.is_dir() {
         "directory"
     } else if file_type.is_block_device() {
@@ -64,9 +75,9 @@ fn validate_file_type(path: &Path) -> CloneResult<()> {
         "unknown"
     };
 
-    Err(CloneError::UnsupportedFileType {
+    CloneError::UnsupportedFileType {
         file_type: type_name,
-    })
+    }
 }
 
 fn validate_path(path: &Path) -> CloneResult<()> {
@@ -132,24 +143,15 @@ pub fn clone_file(src: &Path, dest: &Path) -> CloneResult<()> {
     Ok(())
 }
 
-/// Directory cloning is NOT supported by FICLONE (files only). Returns an
-/// [`CloneError::Unsupported`] so the caller falls back to another strategy —
-/// distinct from `UnsupportedFileType`, which is a hard error.
-pub fn clone_directory(_src: &Path, _dest: &Path) -> CloneResult<()> {
-    Err(CloneError::Unsupported(
-        "FICLONE does not support directories on Linux",
-    ))
-}
-
 /// Check if FICLONE is available
 /// We assume it's available if we're on Linux; actual support depends on filesystem
 pub fn is_available() -> bool {
     true
 }
 
-/// Check if directory cloning is supported (false for FICLONE)
+/// Check if directory cloning is supported (see [`tree`])
 pub fn supports_directory() -> bool {
-    false
+    true
 }
 
 /// Get platform name
@@ -172,7 +174,7 @@ mod tests {
 
     #[test]
     fn test_supports_directory() {
-        assert!(!supports_directory());
+        assert!(supports_directory());
     }
 
     #[test]
@@ -402,23 +404,5 @@ mod tests {
                 file_type: "directory"
             })
         ));
-    }
-
-    // G-18: on Linux, the public `clone_directory` is NOT supported (FICLONE is
-    // files-only). It must return the SOFT `Unsupported` error (so the copy
-    // executor falls back to another strategy) — distinct from the HARD
-    // `UnsupportedFileType` returned by `clone_file` on a directory.
-    #[test]
-    fn test_clone_directory_unsupported_on_linux() {
-        let temp_dir = TempDir::new().unwrap();
-        let src_dir = temp_dir.path().join("src_dir");
-        let dest_dir = temp_dir.path().join("dest_dir");
-        fs::create_dir(&src_dir).unwrap();
-
-        let result = clone_directory(&src_dir, &dest_dir);
-        assert!(
-            matches!(result, Err(CloneError::Unsupported(_))),
-            "Linux clone_directory must return a soft Unsupported error: {result:?}"
-        );
     }
 }

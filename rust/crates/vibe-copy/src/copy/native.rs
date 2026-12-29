@@ -12,11 +12,11 @@ use std::path::Path;
 pub trait NativeClone {
     /// Clone a single file. `UnsupportedFileType` on a symlink/device/etc.
     fn clone_file(&self, src: &Path, dest: &Path) -> CopyResult<()>;
-    /// Clone a directory (macOS only; Linux returns a non-fatal error).
+    /// Clone a directory (see [`vibe_native::clone_directory`]).
     fn clone_directory(&self, src: &Path, dest: &Path) -> CopyResult<()>;
     /// Whether native clone is available on this platform.
     fn is_available(&self) -> bool;
-    /// Whether directory cloning is supported (macOS clonefile: true).
+    /// Whether directory cloning is supported (macOS and Linux).
     fn supports_directory(&self) -> bool;
     /// Platform name (`"darwin"`/`"linux"`/`"unsupported"`).
     fn get_platform(&self) -> &'static str;
@@ -100,8 +100,7 @@ pub fn host_platform() -> &'static str {
 
 /// Map a `vibe-native` clone error into a [`CopyError`], crucially preserving the
 /// `UnsupportedFileType` distinction so the executor does NOT fall back (finding
-/// #5). `Unsupported` (e.g. Linux directory clone) maps to a plain `Failed` so
-/// the executor MAY fall back.
+/// #5). Everything else maps to a plain `Failed` so the executor MAY fall back.
 fn map_clone_error(e: vibe_native::CloneError) -> CopyError {
     match e {
         vibe_native::CloneError::UnsupportedFileType { file_type } => {
@@ -200,11 +199,11 @@ mod fake {
             }
         }
 
-        /// Available, files only (Linux-like).
+        /// Available, with directory cloning (Linux-like).
         pub fn linux() -> Self {
             FakeNative {
                 available: true,
-                supports_dir: false,
+                supports_dir: true,
                 trash_available: true,
                 platform: "linux",
                 forced_error: None,

@@ -8,8 +8,10 @@ use std::fmt;
 /// (`"clonefile" | "clone" | "rsync" | "robocopy" | "standard"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyStrategyKind {
-    /// Native `clonefile`/`FICLONE` via vibe-native.
+    /// Native `clonefile` of the whole directory via vibe-native (macOS).
     Clonefile,
+    /// Parallel in-process reflink-or-copy via vibe-native (Linux).
+    Native,
     /// `cp -c` (macOS) / `cp --reflink=auto` (Linux).
     Clone,
     /// `rsync -a`.
@@ -25,6 +27,7 @@ impl CopyStrategyKind {
     pub fn name(self) -> &'static str {
         match self {
             CopyStrategyKind::Clonefile => "clonefile",
+            CopyStrategyKind::Native => "native",
             CopyStrategyKind::Clone => "clone",
             CopyStrategyKind::Rsync => "rsync",
             CopyStrategyKind::Robocopy => "robocopy",
@@ -81,6 +84,7 @@ mod tests {
     #[test]
     fn strategy_names_match_ts() {
         assert_eq!(CopyStrategyKind::Clonefile.name(), "clonefile");
+        assert_eq!(CopyStrategyKind::Native.name(), "native");
         assert_eq!(CopyStrategyKind::Clone.name(), "clone");
         assert_eq!(CopyStrategyKind::Rsync.name(), "rsync");
         assert_eq!(CopyStrategyKind::Robocopy.name(), "robocopy");
