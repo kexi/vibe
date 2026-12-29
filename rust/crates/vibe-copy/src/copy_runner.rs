@@ -273,7 +273,9 @@ where
     // it uncopied altogether.
     let dirs = without_contained_by_siblings(&without_symlinked(
         symlinked,
-        &expand_directory_patterns(io, patterns, repo_root),
+        // `!covers`: a match that `without_symlinked` is about to drop is not
+        // copied, so its other subdirectories have to be looked for.
+        &expand_directory_patterns(io, patterns, repo_root, &|dir| !symlinked.covers(dir)),
     ));
     if dirs.is_empty() {
         return Ok(());
@@ -814,6 +816,32 @@ mod tests {
                 "packages/b".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn a_glob_match_dropped_for_a_symlink_still_yields_its_other_subdirectories() {
+        // The glob walk stops at directories that will be copied whole. `a` is
+        // not one of them once `a/shared` is a link, so `a/own` has to be found
+        // by descending — pruning at `a` would silently copy nothing.
+        let fx = Fixture::new();
+        fx.mkdir("a/shared");
+        fx.mkdir("a/own");
+        let exec = FakeCopyExecutor::new(CopyStrategyKind::Clone);
+        copy_directories(
+            &FakeIo::new(),
+            &exec,
+            &NullTracker,
+            &pats(&["a*"]),
+            &SymlinkedPaths::from_patterns(&pats(&["a/shared"]), false),
+            fx.path().to_str().unwrap(),
+            "/wt",
+            false,
+            4,
+        )
+        .unwrap();
+        let copies = exec.dir_copies.lock().unwrap();
+        assert_eq!(copies.len(), 1, "only `a/own` is left to copy: {copies:?}");
+        assert!(vibe_test_support::to_slash(&copies[0].0).ends_with("a/own"));
     }
 
     #[test]

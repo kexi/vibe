@@ -23,7 +23,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use vibe_core::io::Io;
 use vibe_core::output::warn_log;
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 /// What kind of filesystem entries a pattern expansion keeps.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,25 +63,42 @@ fn is_safe_pattern(pattern: &str) -> bool {
     true
 }
 
+/// Whether `entry` is the repository's own `.git`.
+///
+/// It is git's (and vibe's) bookkeeping, not part of the worktree: the new
+/// worktree has a `.git` of its own, so nothing in it can or should be copied.
+fn is_git_directory(entry: &DirEntry) -> bool {
+    entry.depth() == 1 && entry.file_name() == ".git"
+}
+
 /// Walk `repo_root` and collect repo-relative paths of `kind` matching `matcher`,
 /// applying the symlink-entry rejection + canonical-containment guards.
+///
+/// `is_copied_whole` is asked about each kept DIRECTORY: `true` stops the walk
+/// from descending into it (see [`expand_directory_patterns`]). It is never
+/// asked about files.
+#[allow(clippy::too_many_arguments)]
 fn walk_matches(
     io: &impl Io,
     matcher: &GlobMatcher,
     repo_root: &Path,
     canonical_root: &Path,
     kind: EntryKind,
+    is_copied_whole: &dyn Fn(&str) -> bool,
     seen: &mut HashSet<String>,
     out: &mut Vec<String>,
 ) {
     // follow_links(false): never traverse INTO a symlinked directory (the walk
     // would otherwise descend through a committed symlink and enumerate files
     // outside the repo).
-    for entry in WalkDir::new(repo_root)
+    let mut walk = WalkDir::new(repo_root)
         .follow_links(false)
         .into_iter()
-        .filter_map(Result::ok)
-    {
+        .filter_entry(|entry| !is_git_directory(entry));
+    // `while let` rather than a `for`/`filter_map` chain: pruning needs the
+    // iterator itself (`skip_current_dir`) from inside the loop body.
+    while let Some(entry) = walk.next() {
+        let Ok(entry) = entry else { continue };
         let path = entry.path();
         // The root itself never matches a relative pattern.
         let Ok(rel) = path.strip_prefix(repo_root) else {
@@ -128,14 +145,30 @@ fn walk_matches(
             continue;
         }
 
+        // Asked after every guard above, so a rejected entry never prunes.
+        // `file_type()` is what the walk itself saw: if the entry only became a
+        // directory since, it was not entered and `skip_current_dir` would skip
+        // the rest of its PARENT.
+        let prune = kind == EntryKind::Directories
+            && entry.file_type().is_dir()
+            && is_copied_whole(&rel_str);
         if seen.insert(rel_str.clone()) {
             out.push(rel_str);
+        }
+        if prune {
+            walk.skip_current_dir();
         }
     }
 }
 
 /// Shared implementation for both file and directory pattern expansion.
-fn expand(io: &impl Io, patterns: &[String], repo_root: &str, kind: EntryKind) -> Vec<String> {
+fn expand(
+    io: &impl Io,
+    patterns: &[String],
+    repo_root: &str,
+    kind: EntryKind,
+    is_copied_whole: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
 
@@ -165,6 +198,7 @@ fn expand(io: &impl Io, patterns: &[String], repo_root: &str, kind: EntryKind) -
                 &root,
                 &canonical_root,
                 kind,
+                is_copied_whole,
                 &mut seen,
                 &mut out,
             );
@@ -224,16 +258,37 @@ fn expand(io: &impl Io, patterns: &[String], repo_root: &str, kind: EntryKind) -
 
 /// Expand file copy patterns (exact + glob) to repo-relative file paths.
 pub fn expand_copy_patterns(io: &impl Io, patterns: &[String], repo_root: &str) -> Vec<String> {
-    expand(io, patterns, repo_root, EntryKind::Files)
+    expand(io, patterns, repo_root, EntryKind::Files, &|_| false)
 }
 
 /// Expand directory copy patterns (exact + glob) to repo-relative dir paths.
+///
+/// A glob match for which `is_copied_whole` returns `true` is not descended
+/// into: copying it brings everything beneath it along, so nested matches would
+/// only be discarded again by the caller. This is what keeps
+/// `dirs = ["**/node_modules"]` proportional to the source tree instead of to
+/// the installed packages: without it the walk stats every file it is about to
+/// clone, which on APFS costs a third as much as the clone itself.
+///
+/// Why a predicate and not an unconditional prune: the caller may refuse to copy
+/// a matched directory after all (it contains a `[copy] symlink` entry), and its
+/// other subdirectories must then still be found.
+///
+/// The result may still contain nested entries (two patterns, or an exact
+/// pattern inside a glob match); removing those stays the caller's job.
 pub fn expand_directory_patterns(
     io: &impl Io,
     patterns: &[String],
     repo_root: &str,
+    is_copied_whole: &dyn Fn(&str) -> bool,
 ) -> Vec<String> {
-    expand(io, patterns, repo_root, EntryKind::Directories)
+    expand(
+        io,
+        patterns,
+        repo_root,
+        EntryKind::Directories,
+        is_copied_whole,
+    )
 }
 
 #[cfg(test)]
@@ -290,6 +345,7 @@ mod tests {
             &io,
             &pats(&["node_modules", "not_a_dir"]),
             fx.path().to_str().unwrap(),
+            &|_| true,
         );
         // not_a_dir is a file → dropped; node_modules kept.
         assert_eq!(dirs, vec!["node_modules".to_string()]);
@@ -302,16 +358,55 @@ mod tests {
         fx.mkdir(".cache/b");
         fx.write(".cache/file.txt", "x");
         let io = FakeIo::new();
+        let mut dirs: Vec<String> = expand_directory_patterns(
+            &io,
+            &pats(&[".cache/*"]),
+            fx.path().to_str().unwrap(),
+            &|_| true,
+        )
+        .iter()
+        // Repo-relative results carry the host separator (`.cache\a` on
+        // Windows); the identity under test is which entries matched, not
+        // how they are punctuated.
+        .map(to_slash)
+        .collect();
+        dirs.sort();
+        assert_eq!(dirs, vec![".cache/a".to_string(), ".cache/b".to_string()]);
+    }
+
+    // --- pruning ---
+
+    fn expand_dirs(fx: &Fixture, patterns: &[&str], prune: &dyn Fn(&str) -> bool) -> Vec<String> {
+        let root = fx.path().to_str().unwrap();
         let mut dirs: Vec<String> =
-            expand_directory_patterns(&io, &pats(&[".cache/*"]), fx.path().to_str().unwrap())
+            expand_directory_patterns(&FakeIo::new(), &pats(patterns), root, prune)
                 .iter()
-                // Repo-relative results carry the host separator (`.cache\a` on
-                // Windows); the identity under test is which entries matched, not
-                // how they are punctuated.
                 .map(to_slash)
                 .collect();
         dirs.sort();
-        assert_eq!(dirs, vec![".cache/a".to_string(), ".cache/b".to_string()]);
+        dirs
+    }
+
+    #[test]
+    fn a_directory_copied_whole_is_not_descended_into() {
+        let fx = Fixture::new();
+        fx.mkdir("node_modules/dep/node_modules");
+        fx.mkdir("packages/app/node_modules/dep/node_modules");
+        assert_eq!(
+            expand_dirs(&fx, &["**/node_modules"], &|_| true),
+            ["node_modules", "packages/app/node_modules"],
+        );
+    }
+
+    #[test]
+    fn a_match_that_will_not_be_copied_whole_is_still_descended_into() {
+        let fx = Fixture::new();
+        fx.mkdir("a/shared");
+        fx.mkdir("a/own");
+        assert_eq!(
+            expand_dirs(&fx, &["a", "a*"], &|dir| dir != "a"),
+            ["a", "a/own", "a/shared"],
+        );
     }
 
     // --- SECURITY: 致命的 #4 symlink-walk-escape ---
@@ -390,8 +485,12 @@ mod tests {
         symlink(&target_dir, repo.join("linked_dir")).unwrap();
 
         let io = FakeIo::new();
-        let dirs =
-            expand_directory_patterns(&io, &pats(&["linked_dir"]), repo.path().to_str().unwrap());
+        let dirs = expand_directory_patterns(
+            &io,
+            &pats(&["linked_dir"]),
+            repo.path().to_str().unwrap(),
+            &|_| true,
+        );
         assert!(dirs.is_empty(), "symlinked dir must be rejected: {dirs:?}");
     }
 
@@ -437,5 +536,23 @@ mod tests {
             expand_copy_patterns(&io, &pats(&[&absolute_glob]), fx.path().to_str().unwrap());
         assert!(files.is_empty());
         assert!(io.stderr_text().contains("Skipping invalid pattern"));
+    }
+
+    #[test]
+    fn globs_never_match_inside_the_git_directory() {
+        let fx = Fixture::new();
+        fx.write(".git/config", "");
+        fx.write(".git/refs/heads/node_modules/x", "");
+        fx.write("app/config", "");
+        fx.write("app/node_modules/x", "");
+        let files = expand_copy_patterns(
+            &FakeIo::new(),
+            &pats(&["**/config"]),
+            fx.path().to_str().unwrap(),
+        );
+        let files: Vec<String> = files.iter().map(to_slash).collect();
+        assert_eq!(files, ["app/config"]);
+        let dirs = expand_dirs(&fx, &["**/node_modules", ".g*"], &|_| true);
+        assert_eq!(dirs, ["app/node_modules"]);
     }
 }
