@@ -54,7 +54,7 @@ impl<T: CopyExecutor + ?Sized> CopyExecutor for &T {
 
 /// Ensure the parent directory of `dest` exists (best-effort, like the TS
 /// `mkdir(dirname(dest), { recursive: true }).catch(() => {})`).
-fn ensure_parent(dest: &str) {
+pub(crate) fn ensure_parent(dest: &str) {
     if let Some(parent) = Path::new(dest).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

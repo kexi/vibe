@@ -7,6 +7,7 @@ use vibe_config::worktree_path::ScriptOutput;
 use vibe_copy::copy::strategies::FakeCopyExecutor;
 use vibe_copy::copy::symlink::FakeSymlinkCreator;
 use vibe_copy::copy::types::CopyStrategyKind;
+use vibe_copy::fast_remove::FakeBackgroundSpawner;
 use vibe_core::error::VibeError;
 use vibe_core::io::FakeIo;
 use vibe_core::progress::{RecordingTracker, TrackerEvent};
@@ -285,6 +286,7 @@ struct Fakes {
     hooks: FakeHookRunner,
     exec: FakeCopyExecutor,
     symlinks: FakeSymlinkCreator,
+    spawner: FakeBackgroundSpawner,
     tracker: RecordingTracker,
 }
 impl Fakes {
@@ -293,6 +295,7 @@ impl Fakes {
             hooks: FakeHookRunner::ok(),
             exec: FakeCopyExecutor::new(CopyStrategyKind::Standard),
             symlinks: FakeSymlinkCreator::new(),
+            spawner: FakeBackgroundSpawner::new(),
             tracker: RecordingTracker::new(),
         }
     }
@@ -318,6 +321,7 @@ fn deps<'a>(
         hook_runner: &fakes.hooks,
         executor: &fakes.exec,
         symlink_creator: &fakes.symlinks,
+        spawner: &fakes.spawner,
         tracker: &fakes.tracker,
         version: V,
     }
@@ -442,6 +446,7 @@ fn existing_branch_force_navigates_without_prompt() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -701,6 +706,7 @@ fn different_branch_force_overwrites_without_prompt() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -736,6 +742,7 @@ fn different_branch_reuse_flag_reuses_without_prompt() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -804,6 +811,7 @@ fn different_branch_conflict_menu_text_and_order() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1001,6 +1009,7 @@ fn start_with_config(
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -1044,6 +1053,7 @@ fn runs_pre_then_copy_then_post_with_correct_cwds() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1098,6 +1108,7 @@ fn copied_sources_for(
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1316,6 +1327,7 @@ fn files_created_by_a_pre_start_hook_are_carried_over() {
         hook_runner: &hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1428,6 +1440,7 @@ fn no_hooks_and_no_copy_skip_operations() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1481,6 +1494,7 @@ fn symlink_entries_are_linked_instead_of_copied() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1525,6 +1539,7 @@ fn symlink_entry_takes_precedence_over_the_same_dirs_entry() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1565,6 +1580,7 @@ fn no_copy_skips_symlinks_too() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1603,6 +1619,7 @@ fn dry_run_reports_symlinks_without_creating_them() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1647,6 +1664,7 @@ fn dry_run_sanitizes_the_hook_command_it_echoes() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -1663,6 +1681,146 @@ fn dry_run_sanitizes_the_hook_command_it_echoes() {
         "ESC must not reach stderr: {text:?}"
     );
     assert!(text.contains("evil\u{fffd}[2Kcmd"), "stderr: {text:?}");
+}
+
+/// `vibe start feat` in a repo whose `node_modules` has a prepared clone, with
+/// a `pre_start` hook (if configured) that adds `late.js` to the original.
+#[cfg(unix)]
+struct PrewarmedStart {
+    fx: Fixture,
+    io: FakeIo,
+    fk: Fakes,
+}
+
+#[cfg(unix)]
+impl PrewarmedStart {
+    fn run(config: &str, flags: &StartFlags) -> Self {
+        use vibe_copy::copy::{RealCopyExecutor, RealNativeClone, RealProbe};
+
+        let (fx, io, resolver, repo_root) = trusted_config_repo_with_content(config);
+        fx.mkdir("repo/.git");
+        fx.write("repo/node_modules/index.js", "original");
+        fx.mkdir("repo/vendor");
+        crate::prewarm::prewarm_command(
+            &RealCopyExecutor::new(&RealNativeClone, &RealProbe),
+            &repo_root,
+            &["node_modules".to_string()],
+        )
+        .unwrap();
+
+        let git = MockGit::new(
+            &repo_root,
+            &format!("worktree {repo_root}\nbranch refs/heads/main\n\n"),
+        );
+        let (s, p, sin) = (NoScript, ScriptPrompt::confirming(true), FakeStdin::none());
+        let hooks = FileWritingHooks {
+            writes: vec![("node_modules/late.js".to_string(), String::new())],
+            repo_root: repo_root.clone(),
+            calls: RefCell::new(vec![]),
+        };
+        let fk = Fakes::new();
+        let d = StartDeps {
+            io: &io,
+            git: &git,
+            resolver: &resolver,
+            script_runner: &s,
+            prompt: &p,
+            stdin: &sin,
+            hook_runner: &hooks,
+            executor: &fk.exec,
+            symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
+            tracker: &fk.tracker,
+            version: V,
+        };
+        start_command(&d, "feat", flags, OutputOptions::new(true, false)).unwrap();
+        PrewarmedStart { fx, io, fk }
+    }
+
+    fn has_clone_in_worktree(&self) -> bool {
+        self.fx.join("repo-feat/node_modules/index.js").exists()
+    }
+
+    /// Names of the directories that went through the ordinary copy.
+    fn copied(&self) -> Vec<String> {
+        let copies = self.fk.exec.dir_copies.lock().unwrap();
+        let name = |(src, _): &(String, String)| src.rsplit('/').next().unwrap().to_string();
+        let mut names: Vec<String> = copies.iter().map(name).collect();
+        names.sort();
+        names
+    }
+
+    /// The directories each background refill was asked for.
+    fn refills(&self) -> Vec<Vec<String>> {
+        let repo = self.fx.join("repo").to_string_lossy().into_owned();
+        let spawns = self.fk.spawner.spawns.borrow();
+        let directories = |argv: &Vec<String>| {
+            assert_eq!(argv[1..4], ["__prewarm", "--", &repo], "argv: {argv:?}");
+            argv[4..].to_vec()
+        };
+        spawns.iter().map(directories).collect()
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_prepared_clone_replaces_the_copy_and_is_prepared_again() {
+    let run = PrewarmedStart::run(
+        "[copy]\ndirs = [\"node_modules\", \"vendor\"]\nprewarm = true\n",
+        &StartFlags::default(),
+    );
+    assert!(run.has_clone_in_worktree());
+    assert_eq!(run.copied(), ["vendor"]);
+    assert_eq!(run.refills(), [["node_modules", "vendor"]]);
+    let stderr = run.io.stderr_text();
+    assert!(
+        stderr.contains("Used the prepared clone of node_modules"),
+        "stderr: {stderr}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn what_a_pre_start_hook_installs_is_not_missing_from_the_worktree() {
+    let run = PrewarmedStart::run(
+        "[copy]\ndirs = [\"node_modules\"]\nprewarm = true\n[hooks]\npre_start = [\"install\"]\n",
+        &StartFlags::default(),
+    );
+    assert!(!run.has_clone_in_worktree(), "the clone lacks late.js");
+    assert_eq!(run.copied(), ["node_modules"]);
+    assert_eq!(run.refills(), [["node_modules"]]);
+}
+
+#[cfg(unix)]
+#[test]
+fn prepared_clones_are_deleted_once_prewarm_is_off() {
+    let run = PrewarmedStart::run(
+        "[copy]\ndirs = [\"node_modules\"]\n",
+        &StartFlags::default(),
+    );
+    assert!(!run.has_clone_in_worktree());
+    assert_eq!(run.copied(), ["node_modules"]);
+    assert_eq!(run.refills(), [Vec::<String>::new()]);
+}
+
+#[cfg(unix)]
+#[test]
+fn runs_that_copy_nothing_leave_prepared_clones_alone() {
+    let config = "[copy]\ndirs = [\"node_modules\"]\nprewarm = true\n";
+    for flags in [
+        StartFlags {
+            no_copy: true,
+            ..Default::default()
+        },
+        StartFlags {
+            dry_run: true,
+            ..Default::default()
+        },
+    ] {
+        let run = PrewarmedStart::run(config, &flags);
+        assert!(!run.has_clone_in_worktree());
+        assert!(run.refills().is_empty());
+    }
 }
 
 #[test]
@@ -1690,6 +1848,7 @@ fn a_failing_symlink_does_not_abort_start() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -1738,6 +1897,7 @@ fn start_with_failing_hook(
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -1820,6 +1980,7 @@ fn start_into_existing_branch_worktree(
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -1957,6 +2118,7 @@ fn navigating_to_the_worktree_we_are_already_in_does_not_re_provision() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2005,6 +2167,7 @@ fn navigating_to_our_own_worktree_survives_an_untrusted_config() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2038,6 +2201,7 @@ fn navigating_to_another_worktree_still_fails_on_an_untrusted_config() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2079,6 +2243,7 @@ fn reuse_with_failing_pre_start_hook_is_gated() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2118,6 +2283,7 @@ fn failing_submodule_pre_start_hook_gates_the_cd() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2159,6 +2325,7 @@ fn interactive_reuse_with_failing_hook_still_cds() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2203,6 +2370,7 @@ fn reuse_with_failing_hook_still_cds() {
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2329,6 +2497,7 @@ fn submodule_configs_run_before_parent_pre_start_with_submodule_roots() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -2392,6 +2561,7 @@ fn submodule_configs_respect_no_hooks_and_no_copy() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -2430,6 +2600,7 @@ fn submodule_configs_dry_run_logs_without_running_git() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -2469,6 +2640,7 @@ fn submodule_config_update_failure_aborts_remaining_operations() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -2521,6 +2693,7 @@ fn submodule_config_requires_its_own_trust() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };
@@ -2710,6 +2883,7 @@ fn worktree_hook_mode_post_setup_failure_is_non_fatal() {
     let hooks = FakeHookRunner::failing_on("post", 1, "boom");
     let exec = FakeCopyExecutor::new(CopyStrategyKind::Standard);
     let symlink_creator = FakeSymlinkCreator::new();
+    let spawner = FakeBackgroundSpawner::new();
     let tracker = RecordingTracker::new();
     let d = StartDeps {
         io: &io,
@@ -2721,6 +2895,7 @@ fn worktree_hook_mode_post_setup_failure_is_non_fatal() {
         hook_runner: &hooks,
         executor: &exec,
         symlink_creator: &symlink_creator,
+        spawner: &spawner,
         tracker: &tracker,
         version: V,
     };
@@ -2771,6 +2946,7 @@ fn hook_mode_start_with_config(
             hook_runner: &fk.hooks,
             executor: &fk.exec,
             symlink_creator: &fk.symlinks,
+            spawner: &fk.spawner,
             tracker: &fk.tracker,
             version: V,
         };
@@ -2896,6 +3072,7 @@ fn worktree_hook_mode_reentry_on_existing_worktree_emits_no_gated_signal() {
         hook_runner: &fk.hooks,
         executor: &fk.exec,
         symlink_creator: &fk.symlinks,
+        spawner: &fk.spawner,
         tracker: &fk.tracker,
         version: V,
     };

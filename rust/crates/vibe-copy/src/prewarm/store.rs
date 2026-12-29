@@ -55,7 +55,7 @@ impl Source {
     /// `None` for a path that would leave `root`, or that the line-based
     /// manifest cannot hold.
     fn new(root: &Path, relative: &str) -> Option<Self> {
-        let relative = normalize_relative(relative)?.join("/");
+        let relative = normalize(relative)?;
         let representable = |s: &str| !s.contains(['\n', '\r']);
         (representable(&relative) && root.to_str().is_some_and(representable)).then(|| Source {
             root: root.to_path_buf(),
@@ -74,6 +74,11 @@ impl Source {
         hasher.update(self.relative.as_bytes());
         hex(&hasher.finalize()[..16])
     }
+}
+
+/// How the store spells a directory: `./a//b/` and `a/b` are the same clone.
+pub(super) fn normalize(relative: &str) -> Option<String> {
+    normalize_relative(relative).map(|components| components.join("/"))
 }
 
 struct Manifest {
@@ -113,13 +118,24 @@ impl PrewarmStore {
         Some(PrewarmStore { root })
     }
 
-    /// Whether anything was ever prepared for this repository.
-    pub fn exists(&self) -> bool {
-        self.root.is_dir()
+    /// Whether a clone can be renamed to `dest`: only within one filesystem.
+    #[cfg(unix)]
+    pub fn can_move_to(&self, dest: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        // Neither path has to exist yet; they will be created on the filesystem
+        // of their nearest existing ancestor.
+        let device = |path: &Path| {
+            path.ancestors()
+                .find_map(|p| fs::metadata(p).ok())
+                .map(|metadata| metadata.dev())
+        };
+        device(&self.root).is_some_and(|ours| device(dest) == Some(ours))
     }
 
-    pub fn path(&self) -> &Path {
-        &self.root
+    /// Prewarming needs unix metadata (see [`Fingerprint::of`]).
+    #[cfg(not(unix))]
+    pub fn can_move_to(&self, _dest: &Path) -> bool {
+        false
     }
 
     /// The directories below `source_root` that have a prepared clone.
@@ -438,6 +454,13 @@ mod tests {
         repo.refill(&["node_modules"]);
         assert!(repo.take("node_modules", "dest"));
         assert_eq!(repo.read("dest/a/index.js"), "A");
+    }
+
+    #[test]
+    fn a_destination_on_another_filesystem_is_out_of_reach() {
+        let repo = Repo::new();
+        assert!(repo.store.can_move_to(&repo.fx.join("not/created/yet")));
+        assert!(!repo.store.can_move_to(Path::new("/dev/null/x")));
     }
 
     #[test]

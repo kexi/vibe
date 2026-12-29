@@ -7,11 +7,15 @@
 //!
 //! - [`Fingerprint`]: decides whether a prepared clone still equals its source.
 //! - [`PrewarmStore`]: keeps at most one clone per source directory on disk.
+//! - [`PrewarmSession`] and [`PrewarmedExecutor`]: put the clones to use while
+//!   `vibe start` copies.
 
 mod fingerprint;
+mod session;
 mod store;
 
 pub use fingerprint::Fingerprint;
+pub use session::{PrewarmSession, PrewarmedExecutor};
 pub use store::PrewarmStore;
 
 pub(crate) use store::DIRECTORY;

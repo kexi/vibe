@@ -1,5 +1,13 @@
 import { execFileSync } from "child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "fs";
 import { basename, dirname, join } from "path";
 import { afterEach, describe, expect, test } from "vitest";
 import { getVibePath, VibeCommandRunner } from "./helpers/pty.js";
@@ -803,6 +811,66 @@ symlink = [".turbo"]
       runner.dispose();
     }
   });
+
+  test.skipIf(process.platform === "win32")(
+    "[copy] prewarm prepares a clone that the next start moves into place",
+    async () => {
+      const { repoPath, homePath, cleanup: repoCleanup } = await setupTestGitRepo();
+      cleanup = repoCleanup;
+
+      const vibePath = getVibePath();
+
+      mkdirSync(join(repoPath, "node_modules/pkg"), { recursive: true });
+      writeFileSync(join(repoPath, "node_modules/pkg/dep.txt"), "dep\n");
+      writeFileSync(join(repoPath, ".gitignore"), "node_modules\n");
+      writeFileSync(
+        join(repoPath, ".vibe.toml"),
+        `
+[copy]
+dirs = ["**/node_modules"]
+prewarm = true
+`,
+      );
+      execFileSync("git", ["add", ".vibe.toml", ".gitignore"], { cwd: repoPath, stdio: "pipe" });
+      execFileSync("git", ["commit", "-m", "Add .vibe.toml with prewarm"], {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+      await trustConfig(vibePath, repoPath, homePath);
+
+      const start = async (branch: string): Promise<string> => {
+        const runner = new VibeCommandRunner(vibePath, repoPath, homePath);
+        try {
+          await runner.spawn(["--verbose", "start", branch]);
+          await runner.waitForExit();
+          assertExitCode(runner.getExitCode(), 0, runner.getOutput());
+          return runner.getOutput();
+        } finally {
+          runner.dispose();
+        }
+      };
+      const dependencyOf = (branch: string): string =>
+        readFileSync(
+          join(dirname(repoPath), `${basename(repoPath)}-${branch}`, "node_modules/pkg/dep.txt"),
+          "utf-8",
+        );
+      const message = "Used the prepared clone of node_modules";
+
+      expect(await start("first")).not.toContain(message);
+      expect(dependencyOf("first")).toBe("dep\n");
+
+      // The background process that `start` leaves behind publishes the clone.
+      const store = join(repoPath, ".git/vibe-prewarm");
+      await waitForCondition(
+        () => existsSync(store) && readdirSync(store).some((name) => /^[0-9a-f]{32}$/.test(name)),
+        { timeout: 10_000, errorMessage: "No prepared clone was published" },
+      );
+
+      // The glob must not match the clone in `.git` either, which made this fail.
+      expect(await start("second")).toContain(message);
+      expect(dependencyOf("second")).toBe("dep\n");
+    },
+  );
 
   test("[copy] symlink takes precedence over the same dirs entry", async () => {
     const { repoPath, homePath, cleanup: repoCleanup } = await setupTestGitRepo();

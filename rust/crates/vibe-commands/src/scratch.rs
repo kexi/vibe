@@ -111,6 +111,7 @@ mod tests {
     use vibe_copy::copy::strategies::FakeCopyExecutor;
     use vibe_copy::copy::symlink::FakeSymlinkCreator;
     use vibe_copy::copy::types::CopyStrategyKind;
+    use vibe_copy::fast_remove::FakeBackgroundSpawner;
     use vibe_core::clock::FakeClock;
     use vibe_core::error::VibeError;
     use vibe_core::io::FakeIo;
@@ -280,6 +281,7 @@ mod tests {
         let hooks = FakeHookRunner::ok();
         let exec = FakeCopyExecutor::new(CopyStrategyKind::Standard);
         let symlink_creator = FakeSymlinkCreator::new();
+        let spawner = FakeBackgroundSpawner::new();
         let tracker = NullTracker;
         let d = StartDeps {
             io: &io,
@@ -291,6 +293,7 @@ mod tests {
             hook_runner: &hooks,
             executor: &exec,
             symlink_creator: &symlink_creator,
+            spawner: &spawner,
             tracker: &tracker,
             version: V,
         };
@@ -346,6 +349,7 @@ mod tests {
         let hooks = FakeHookRunner::ok();
         let exec = FakeCopyExecutor::new(CopyStrategyKind::Standard);
         let symlink_creator = FakeSymlinkCreator::new();
+        let spawner = FakeBackgroundSpawner::new();
         let tracker = NullTracker;
         let d = StartDeps {
             io: &io,
@@ -357,6 +361,7 @@ mod tests {
             hook_runner: &hooks,
             executor: &exec,
             symlink_creator: &symlink_creator,
+            spawner: &spawner,
             tracker: &tracker,
             version: V,
         };

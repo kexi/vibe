@@ -95,6 +95,17 @@ pub enum Command {
     /// Print shell wrapper function for eval.
     #[command(name = "shell-setup")]
     ShellSetup(ShellSetupArgs),
+    /// Prepare clones for the next start (run by `vibe start`, not by users).
+    #[command(name = vibe_commands::prewarm::SUBCOMMAND, hide = true)]
+    Prewarm(PrewarmArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct PrewarmArgs {
+    /// The worktree the directories are copied from.
+    pub source_root: String,
+    /// Every directory to keep prepared, relative to the worktree.
+    pub directories: Vec<String>,
 }
 
 #[derive(Debug, Args)]
@@ -318,11 +329,12 @@ mod consistency_tests {
     }
 
     /// Per-subcommand local long flags declared in clap, keyed by subcommand
-    /// name (global + internal-only flags removed so it lines up with the spec).
+    /// name (global + internal-only flags and hidden subcommands removed so it
+    /// lines up with the spec).
     fn clap_subcommand_flags() -> BTreeMap<String, BTreeSet<String>> {
         let cmd = Cli::command();
         let mut map = BTreeMap::new();
-        for sub in cmd.get_subcommands() {
+        for sub in cmd.get_subcommands().filter(|sub| !sub.is_hide_set()) {
             let flags: BTreeSet<String> = sub
                 .get_arguments()
                 .filter_map(|a| a.get_long())
