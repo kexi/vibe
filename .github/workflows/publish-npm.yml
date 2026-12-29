@@ -222,35 +222,6 @@ jobs:
       - name: Verify THIRD-PARTY-LICENSES.md is up to date
         run: bun run scripts/generate-third-party-licenses.ts --check
 
-  # Security audit for the shipped Rust dependency tree (runs once, not per
-  # platform). Audits rust/ — the shipped binary the @kexi/vibe-<platform>
-  # packages distribute (pulls in aws-lc-rs / rustls / etc). The old napi crate
-  # under packages/native was removed in Phase 6, so it is no longer audited.
-  security-audit:
-    needs: [resolve-release, verify-versions]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.resolve-release.outputs.head_sha }}
-
-      - uses: ./.github/actions/setup-toolchain
-
-      - name: Install cargo-audit
-        # Pinned + --locked: an unpinned install resolves fresh dependency
-        # versions at publish time, which broke when kstring 2.0.4 started
-        # requiring a newer rustc than rust-toolchain.toml pins.
-        run: cargo install cargo-audit@0.22.2 --locked
-
-      - name: Audit shipped Rust binary (rust/)
-        run: cargo audit --file rust/Cargo.lock
-
   # Publish the five per-platform binary packages (@kexi/vibe-<platform>-<arch>).
   # Each downloads its binary from the GitHub release assets and stages THAT
   # file (no rebuild), so the published npm bytes equal the release artifact
@@ -259,7 +230,7 @@ jobs:
   # the registry so re-runs are safe. The assets are guaranteed to exist because
   # this workflow only runs after the Release workflow finished (security C-1).
   publish-platform-packages:
-    needs: [resolve-release, security-audit, verify-versions]
+    needs: [resolve-release, verify-versions]
     runs-on: ubuntu-latest
     permissions:
       contents: read

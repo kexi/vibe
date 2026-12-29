@@ -55,7 +55,7 @@ runs:
       if: runner.os == 'Windows'
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       with:
-        version: 12.9.0
+        version: 12.30.1
     # Rust is provided by Nix on Linux/macOS, but Nix does not run on Windows, so
     # the Windows build/test jobs need rustup here. Pin the channel to match
     # rust-toolchain.toml; the targets list pulls the Windows MSVC target.
