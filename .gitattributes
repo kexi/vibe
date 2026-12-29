@@ -22,7 +22,7 @@ LICENSE text eol=lf
 #
 # These are shell scripts besides: zsh and fish both choke on CRLF line endings,
 # so an LF checkout is what a user should get on any platform anyway.
-rust/crates/vibe-core/src/completion/snapshots/*.snap text eol=lf
+rust/crates/vibe-shell/src/completion/snapshots/*.snap text eol=lf
 
 # packages/npm/test/bmp-manifest-registration.test.ts reads the RAW lockfile
 # bytes and asserts each platform's importer entry as a multi-line string —
