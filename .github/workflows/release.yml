@@ -367,20 +367,52 @@ jobs:
             packages/vibe-${{ matrix.platform }}-${{ matrix.arch }}/THIRD-PARTY-LICENSES.md
           if-no-files-found: error
 
+  # Security audit for the shipped Rust dependency tree. It gates `release`, not
+  # publish-npm.yml: by the time that workflow runs the GitHub Release is public
+  # and immutable and the Homebrew tap is updated, so a failing audit there would
+  # leave npm behind with no way to fix the released commit. Here a failure
+  # publishes nothing.
+  security-audit:
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-toolchain
+
+      - name: Install cargo-audit
+        # Pinned + --locked: an unpinned install resolves fresh dependency
+        # versions at release time, which broke when kstring 2.0.4 started
+        # requiring a newer rustc than rust-toolchain.toml pins.
+        run: cargo install cargo-audit@0.22.2 --locked
+
+      - name: Audit shipped Rust binary (rust/)
+        run: cargo audit --file rust/Cargo.lock
+
   release:
-    needs: [prepare, build, build-deb, stage-platform-packages]
+    needs:
+      [prepare, security-audit, build, build-deb, stage-platform-packages]
     # Resume semantics (#598): should_release=false means the release is already
     # published at THIS run's commit (prepare fails every other abnormal state,
     # including a mismatched commit), so run anyway — the script's re-check
     # no-ops and the verify step re-asserts the published asset set. Previously
     # a skipped `build` skipped this job transitively and the run ended green
-    # with the failed step never retried. On a fresh run all three build jobs
-    # must have succeeded; !cancelled() keeps cancellation and a failed prepare
-    # fatal despite the status-function override of the implicit needs gate.
+    # with the failed step never retried. On a fresh run the audit and all three
+    # build jobs must have succeeded; !cancelled() keeps cancellation and a
+    # failed prepare fatal despite the status-function override of the implicit
+    # needs gate.
     if: >-
       !cancelled() && needs.prepare.result == 'success' &&
       (needs.prepare.outputs.should_release == 'false' ||
-        (needs.build.result == 'success' &&
+        (needs.security-audit.result == 'success' &&
+         needs.build.result == 'success' &&
          needs.build-deb.result == 'success' &&
          needs.stage-platform-packages.result == 'success'))
     runs-on: ubuntu-latest

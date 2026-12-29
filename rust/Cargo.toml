@@ -56,7 +56,7 @@ uuid = { version = "1.29.0", features = ["v4"] }
 # permissions`) for settings.json and preserves a user's hand-edited key order in
 # the `extra`/round-tripped fields; without it serde_json's Map is a BTreeMap and
 # silently re-sorts keys, diverging from the shipping TS CLI's file format.
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 toml = "1.1.8"
 # Terminal display width for column alignment (`vibe list`). Codepoint counts
 # misalign columns for CJK/emoji branch names, which occupy two cells. Already
