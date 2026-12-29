@@ -22,6 +22,8 @@ vibe-git.workspace = true
 vibe-native.workspace = true
 globset.workspace = true
 walkdir.workspace = true
+# Fingerprints of prewarmed directories.
+sha2.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # EXDEV error code check in fast_remove.rs.

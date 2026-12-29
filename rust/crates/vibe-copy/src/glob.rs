@@ -18,6 +18,7 @@
 //! `onlyFiles` semantics for [`expand_copy_patterns`] and `onlyDirectories` for
 //! [`expand_directory_patterns`].
 
+use crate::prewarm;
 use globset::{Glob, GlobMatcher};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -63,12 +64,17 @@ fn is_safe_pattern(pattern: &str) -> bool {
     true
 }
 
-/// Whether `entry` is the repository's own `.git`.
+/// Whether `entry` is the repository's own `.git`, or the prepared clones in the
+/// `.git` of a repository nested below it.
 ///
 /// It is git's (and vibe's) bookkeeping, not part of the worktree: the new
 /// worktree has a `.git` of its own, so nothing in it can or should be copied.
+/// The rest of a nested `.git` does belong to the nested repository and is kept.
 fn is_git_directory(entry: &DirEntry) -> bool {
-    entry.depth() == 1 && entry.file_name() == ".git"
+    (entry.depth() == 1 && entry.file_name() == ".git")
+        || entry
+            .path()
+            .ends_with(Path::new(".git").join(prewarm::DIRECTORY))
 }
 
 /// Walk `repo_root` and collect repo-relative paths of `kind` matching `matcher`,
@@ -545,6 +551,7 @@ mod tests {
         fx.write(".git/refs/heads/node_modules/x", "");
         fx.write("app/config", "");
         fx.write("app/node_modules/x", "");
+        fx.write("app/.git/vibe-prewarm/0/tree/node_modules/x", "");
         let files = expand_copy_patterns(
             &FakeIo::new(),
             &pats(&["**/config"]),

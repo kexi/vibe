@@ -1,11 +1,12 @@
-//! File/directory copy strategies, glob expansion, symlink creation, and fast
-//! worktree removal for vibe.
+//! File/directory copy strategies, glob expansion, symlink creation, prewarmed
+//! clones, and fast worktree removal for vibe.
 
 pub mod copy;
 pub mod copy_runner;
 pub mod fast_remove;
 pub mod git_copy;
 pub mod glob;
+pub mod prewarm;
 
 pub use copy::{
     validate_path, CapabilityProbe, CopyError, CopyExecutor, CopyResult, CopyStrategyKind,

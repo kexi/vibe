@@ -6,7 +6,7 @@
 //! `normalize_remote_url`, worktree-list parsing) take no runner and are tested
 //! directly. [`RealGit`] is the production runner over `std::process::Command`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use vibe_core::error::{Result, VibeError};
 
@@ -1086,6 +1086,28 @@ pub fn detect_broken_worktree_link(cwd: &Path) -> BrokenWorktreeLink {
         git_dir: Some(git_dir),
         main_worktree_path,
     }
+}
+
+/// The git directory shared by every worktree of the repository at `repo_root`
+/// (`git rev-parse --git-common-dir`), read from disk without spawning git.
+///
+/// `repo_root` may be the main worktree, a linked worktree or a submodule.
+/// `None` when it is none of these.
+pub fn common_git_dir(repo_root: &Path) -> Option<PathBuf> {
+    let dot_git = repo_root.join(".git");
+    if dot_git.is_dir() {
+        return Some(dot_git);
+    }
+    let content = std::fs::read_to_string(&dot_git).ok()?;
+    // `join` keeps an absolute path and resolves a relative one, which is what
+    // both files specify.
+    let git_dir = repo_root.join(parse_gitdir(content.trim())?);
+    let common = match std::fs::read_to_string(git_dir.join("commondir")) {
+        Ok(relative) => git_dir.join(relative.trim()),
+        // A submodule's git directory has no `commondir`: it is not shared.
+        Err(_) => git_dir,
+    };
+    common.is_dir().then_some(common)
 }
 
 /// Extract the path from a `gitdir: <path>` line.
@@ -2461,5 +2483,51 @@ branch refs/heads/main
             result.main_worktree_path.as_deref(),
             Some(main.to_str().unwrap())
         );
+    }
+
+    // --- common_git_dir ---
+
+    #[test]
+    fn common_git_dir_of_a_main_and_a_linked_worktree_is_the_same() {
+        let tmp = tempfile::tempdir().unwrap();
+        let git_dir = tmp.path().join("main/.git");
+        let linked_git_dir = git_dir.join("worktrees/linked");
+        let linked = tmp.path().join("linked");
+        std::fs::create_dir_all(&linked_git_dir).unwrap();
+        std::fs::create_dir_all(&linked).unwrap();
+        std::fs::write(linked_git_dir.join("commondir"), "../..\n").unwrap();
+        let pointer = format!("gitdir: {}\n", linked_git_dir.display());
+        std::fs::write(linked.join(".git"), pointer).unwrap();
+
+        let main = common_git_dir(&tmp.path().join("main")).unwrap();
+        let from_linked = common_git_dir(&linked).unwrap();
+        assert_eq!(main, git_dir);
+        assert_eq!(
+            from_linked.canonicalize().unwrap(),
+            main.canonicalize().unwrap()
+        );
+    }
+
+    #[test]
+    fn common_git_dir_of_a_submodule_follows_its_relative_pointer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let module = tmp.path().join(".git/modules/sub");
+        let submodule = tmp.path().join("sub");
+        std::fs::create_dir_all(&module).unwrap();
+        std::fs::create_dir_all(&submodule).unwrap();
+        std::fs::write(submodule.join(".git"), "gitdir: ../.git/modules/sub\n").unwrap();
+        let found = common_git_dir(&submodule).unwrap();
+        assert_eq!(
+            found.canonicalize().unwrap(),
+            module.canonicalize().unwrap()
+        );
+    }
+
+    #[test]
+    fn common_git_dir_is_none_without_a_usable_git_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(common_git_dir(tmp.path()), None);
+        std::fs::write(tmp.path().join(".git"), "gitdir: /nonexistent/vibe").unwrap();
+        assert_eq!(common_git_dir(tmp.path()), None);
     }
 }
