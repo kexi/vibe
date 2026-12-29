@@ -250,12 +250,15 @@ Each array element is an object with these fields:
 | `status`         | string \| null | `"clean"` or `"dirty"`; `null` when git could not be asked                  |
 | `dirty_files`    | number \| null | How many entries `git status` reported; `null` whenever `status` is `null`  |
 | `summary`        | string         | Present **only** when `[summary]` is configured; `""` when unanswered       |
+| `id`             | string \| null | Identifies the worktree across renames; `null` when it could not be read    |
 
 `branch`, `path`, `current` and `scratch` are the fields shipped in v3.1.0 and keep their names, types and position. New fields are only ever appended.
 
 `head` is always either a sha you can pass to `git show` or `null`. A worktree whose branch has no commits yet reports `null` rather than git's all-zero placeholder OID, so the field never carries a sha-shaped value that does not resolve.
 
 `summary` is omitted entirely when `[summary]` is not configured, so a repository not using the feature produces exactly the document it produced before the feature existed.
+
+`id` stays the same when a worktree is moved or its branch is renamed, including by [`vibe rename`](/commands/rename/), so a client can store it and find the same worktree later. A worktree that is removed and created again gets a new `id`, even with the same path and branch. Treat the value as opaque, and as unique only within one repository. Copying or restoring the repository without preserving file timestamps changes it, so when a stored `id` is no longer listed, ask the user to choose again rather than guess from `path` or `head`.
 
 The relative AGE string is not published. A consumer wanting "3 days ago" is better served computing it from `last_commit_at`, which is exact.
 

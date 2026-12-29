@@ -66,6 +66,7 @@
 use crate::jump::SCRATCH_PREFIX;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
 use vibe_config::config::DEFAULT_SUMMARY_TIMEOUT_SECONDS;
@@ -81,6 +82,7 @@ use vibe_git::git::{
     is_inside_worktree, is_resolved_oid, lexical_normalize_path, resolve_default_branch,
     worktree_status_z, GitRunner, Worktree,
 };
+use vibe_git::worktree_id::worktree_id;
 use vibe_summary::runner::SummaryRunner;
 use vibe_summary::{entry_key, resolve_summaries, EntryKeyParts, SummaryRequest, SummaryTarget};
 
@@ -181,6 +183,12 @@ pub struct ListEntry {
     /// and a consumer never has to distinguish "no summary" from "no feature".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
+    /// Identifies this worktree across renames, or `None` when it could not be
+    /// determined; see [`worktree_id`] for what it is derived from.
+    ///
+    /// Opaque, and unique only within one repository. Declared after `summary`
+    /// because new fields are appended.
+    pub id: Option<String>,
     /// The raw `git status -z` bytes this row's STATUS was counted from, kept
     /// only to key the summary cache.
     ///
@@ -684,6 +692,8 @@ where
     for entry in &mut entries {
         entry.current =
             current_path.as_deref() == Some(lexical_normalize_path(&entry.path).as_str());
+        let is_main = main_path.as_deref() == Some(entry.path.as_str());
+        entry.id = worktree_id(Path::new(&entry.path), is_main);
     }
 
     // Current worktree first; the MRU order established above is preserved for
@@ -1044,6 +1054,8 @@ fn enrich_entries<G: GitRunner>(
                 commit_secs: commit.map(|(unix, _)| unix),
                 // Filled in later, and only when `[summary]` is configured.
                 summary: None,
+                // Filled in by the caller, which alone knows the main worktree.
+                id: None,
                 status_payload,
                 // Only a BRANCH row's base comes from the ref lookup. A detached
                 // HEAD's base is `None` by construction on every run, degraded

@@ -1111,7 +1111,7 @@ pub fn common_git_dir(repo_root: &Path) -> Option<PathBuf> {
 }
 
 /// Extract the path from a `gitdir: <path>` line.
-fn parse_gitdir(trimmed: &str) -> Option<String> {
+pub(crate) fn parse_gitdir(trimmed: &str) -> Option<String> {
     let rest = trimmed.strip_prefix("gitdir:")?;
     let path = rest.trim_start();
     if path.is_empty() {
