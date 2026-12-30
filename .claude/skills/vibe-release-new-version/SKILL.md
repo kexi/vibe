@@ -314,7 +314,7 @@ Exclude the following from the changelog:
 - CI/CD workflow changes (GitHub Actions, etc.)
 - Developer tooling (Claude Code commands, release scripts, etc.)
 - Internal refactoring (when no user-visible behavior changes)
-- Developer documentation updates (CLAUDE.md, CONTRIBUTING.md, etc.)
+- Developer documentation updates (AGENTS.md, CONTRIBUTING.md, etc.)
 - Test additions/fixes
 - Code formatting fixes
 - Dependency updates (except security fixes or user-impacting changes)
@@ -643,9 +643,9 @@ Get each contributor's Twitter account in the following priority order:
 gh api "users/{username}" --jq '.twitter_username // empty'
 ```
 
-**2. Fallback to CLAUDE.md People section:**
+**2. Fallback to the People section of `~/.claude/CLAUDE.md`:**
 
-If `twitter_username` is not available from the GitHub API, check the `## People` section in the project's `CLAUDE.md` and `~/.claude/CLAUDE.md`.
+If `twitter_username` is not available from the GitHub API, check the `## People` section in `~/.claude/CLAUDE.md`.
 
 Mapping format: `GitHub: {username} → Twitter: @{handle}`
 
@@ -653,12 +653,12 @@ Example: `GitHub: 7tsuno → Twitter: @7_tsuno` → Use `@7_tsuno` for GitHub us
 
 **Error handling:**
 
-| Scenario                                         | Action                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| No previous tag exists                           | Skip mention feature                                                           |
-| GitHub API call fails                            | Try CLAUDE.md fallback; if that also fails, warn and continue without mentions |
-| 0 contributors                                   | Continue without mentions                                                      |
-| No Twitter username from either API or CLAUDE.md | Use template without mentions                                                  |
+| Scenario                                                  | Action                                                                            |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| No previous tag exists                                    | Skip mention feature                                                              |
+| GitHub API call fails                                     | Try `~/.claude/CLAUDE.md`; if that also fails, warn and continue without mentions |
+| 0 contributors                                            | Continue without mentions                                                         |
+| No Twitter username from the API or `~/.claude/CLAUDE.md` | Use template without mentions                                                     |
 
 #### 7.4.3 Generate Twitter Post Template
 
