@@ -10,6 +10,21 @@ import TimeChart from "../../components/TimeChart.astro";
 
 vibe copies those directories for you. On filesystems with **Copy-on-Write (CoW)**, it does so without copying the data in the files.
 
+This 35-second video shows the idea (no sound):
+
+<video
+  controls
+  muted
+  playsinline
+  preload="none"
+  width="1920"
+  height="1080"
+  poster="/videos/copy-on-write-en.jpg"
+  src="/videos/copy-on-write-en.mp4"
+  aria-label="Video: a full copy writes every data block again, Copy-on-Write shares them. The whole vibe start takes 0.41 s instead of 2.71 s."
+  style="width: 100%; height: auto; border-radius: 8px;"
+></video>
+
 ## How Copy-on-Write works
 
 A copy made with Copy-on-Write starts out sharing its data with the original. Data is only written when one of the two changes, and only for the part that changed. Compare it with a full copy:
