@@ -62,6 +62,46 @@ sidebar:
 该设置也可以在 `.vibe.toml` 中按仓库单独配置。`settings.json` 中的用户设置优先级更高。
 :::
 
+### 预先克隆（prewarm）
+
+即使是 Copy-on-Write 克隆，也必须逐个创建文件，因此包含数万个文件的 `node_modules` 仍需要几百毫秒。启用 `prewarm` 后，vibe 会提前准备好下一次要用的克隆，创建新 worktree 时只需将其重命名到目标位置：
+
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
+```
+
+| 选项      | 默认值  | 说明                                            |
+| --------- | ------- | ----------------------------------------------- |
+| `prewarm` | `false` | 在下一次执行之前预先克隆 `[copy] dirs` 中的目录 |
+
+该设置适用于所有在 `.vibe.toml` 或 `.vibe.local.toml` 的 `dirs` 中列出复制目录的仓库。如果想对某个仓库采用不同的设置，请在该仓库的 [`.vibe.local.toml`](/zh/configuration/local-config/) 中设置 `prewarm`，它的优先级更高：
+
+```toml
+# .vibe.local.toml
+[copy]
+prewarm = false
+```
+
+它不能写在共享的 `.vibe.toml` 中，否则 vibe 会报错停止，并提示上述两个设置位置。
+
+**工作原理：**
+
+- `vibe start` 完成后，后台进程会把 `dirs` 匹配到的每个目录克隆到 `.git/vibe-prewarm/`
+- 下一次 `vibe start` 会将原目录中每个文件的大小、时间戳和 inode 与克隆时的状态进行比较。如有变化，则照常复制该目录，之后再准备新的克隆
+- 每个目录只保留一份准备好的克隆，因此连续多次执行 `vibe start` 时，只有第一次会加速
+- 将 `prewarm` 改回 `false` 并在仓库中执行一次 `vibe start`，即可删除该仓库已准备的克隆
+
+**要求与开销：**
+
+- 仅支持 macOS 和 Linux
+- worktree 必须与仓库的 `.git` 目录位于同一文件系统，否则会照常复制
+- 在 APFS、Btrfs 和 XFS 上，准备好的克隆与原目录共享数据，只占用元数据的空间；在其他文件系统上则是一份完整的副本
+
 ### 跳过哈希校验
 
 全局禁用哈希校验（不推荐）：
@@ -134,6 +174,9 @@ Schema URL 仅对**已发布的版本**可用。如果你使用的是开发版�
   },
   "clean": {
     "fast_remove": true
+  },
+  "copy": {
+    "prewarm": true
   },
   "permissions": {
     "allow": [],

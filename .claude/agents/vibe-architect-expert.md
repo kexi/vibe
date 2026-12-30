@@ -232,7 +232,7 @@ never falls back** — falling back to a follow-the-link copy would reintroduce 
 (link following). Only *soft* failures (strategy unavailable, tool missing, transient
 error) fall back to `Standard`.
 
-**`vibe-copy/src/prewarm/`** — opt-in `[copy] prewarm`: after `vibe start`, the hidden
+**`vibe-copy/src/prewarm/`** — opt-in `copy.prewarm` (user `settings.json`, or `.vibe.local.toml`; rejected in `.vibe.toml`): after `vibe start`, the hidden
 `__prewarm` subcommand clones each `dirs` match into `<common git dir>/vibe-prewarm/`, and the
 next start renames the clone into place if its `Fingerprint` still matches the source.
 

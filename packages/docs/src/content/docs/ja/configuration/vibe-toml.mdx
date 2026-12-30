@@ -181,25 +181,7 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 ### 事前クローン（prewarm）
 
-Copy-on-Writeのクローンでもファイルは1つずつ作成されるため、数万ファイルの`node_modules`では数百ミリ秒かかります。`prewarm`を有効にすると、vibeは次に使うクローンをあらかじめ作成しておき、新しいworktreeへはリネームするだけで配置します：
-
-```toml
-[copy]
-dirs = ["node_modules"]
-prewarm = true
-```
-
-- **デフォルト**: `false`
-- `vibe start`の完了後、`dirs`に一致した各ディレクトリをバックグラウンドプロセスが`.git/vibe-prewarm/`にクローンします
-- 次の`vibe start`は、元のディレクトリにある全ファイルのサイズ、タイムスタンプ、inodeをクローン時の状態と比較します。変更があれば通常どおりコピーし、その後で新しいクローンを用意します
-- 用意しておくクローンはディレクトリごとに1つです。続けて何度も`vibe start`を実行した場合、速くなるのは最初の1回です
-- `prewarm`を`false`に戻して`vibe start`を1回実行すると、用意済みのクローンは削除されます
-
-**条件とコスト：**
-
-- macOSとLinuxのみ対応しています
-- worktreeはリポジトリの`.git`ディレクトリと同じファイルシステム上にある必要があります。異なる場合は通常どおりコピーします
-- APFS、Btrfs、XFSでは、用意したクローンは元のデータを共有し、メタデータの分だけ容量を使います。その他のファイルシステムでは完全なコピーがもう1つ作られます
+`dirs`のディレクトリを前もってクローンしておき、次の`vibe start`では移動するだけで済ませることができます。ディスク容量と引き換えに速くする個人の好みの設定なので、`.vibe.toml`には書けません。自分の[`settings.json`](/ja/configuration/settings/#事前クローンprewarm)で有効にするか、リポジトリごとに`.vibe.local.toml`で設定してください。
 
 ## コピーパフォーマンスの最適化 <Badge text="v0.4.0+" />
 
@@ -398,7 +380,6 @@ dirs = [
   "vendor"
 ]
 concurrency = 8
-prewarm = true
 
 [hooks]
 pre_start = ["echo 'Worktreeを準備中...'"]

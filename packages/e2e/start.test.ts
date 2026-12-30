@@ -813,7 +813,7 @@ symlink = [".turbo"]
   });
 
   test.skipIf(process.platform === "win32")(
-    "[copy] prewarm prepares a clone that the next start moves into place",
+    "copy.prewarm in settings.json prepares a clone that the next start moves into place",
     async () => {
       const { repoPath, homePath, cleanup: repoCleanup } = await setupTestGitRepo();
       cleanup = repoCleanup;
@@ -828,15 +828,17 @@ symlink = [".turbo"]
         `
 [copy]
 dirs = ["**/node_modules"]
-prewarm = true
 `,
       );
       execFileSync("git", ["add", ".vibe.toml", ".gitignore"], { cwd: repoPath, stdio: "pipe" });
-      execFileSync("git", ["commit", "-m", "Add .vibe.toml with prewarm"], {
+      execFileSync("git", ["commit", "-m", "Add .vibe.toml with a dirs glob"], {
         cwd: repoPath,
         stdio: "pipe",
       });
       await trustConfig(vibePath, repoPath, homePath);
+      const settingsPath = join(homePath, ".config/vibe/settings.json");
+      const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
+      writeFileSync(settingsPath, JSON.stringify({ ...settings, copy: { prewarm: true } }));
 
       const start = async (branch: string): Promise<string> => {
         const runner = new VibeCommandRunner(vibePath, repoPath, homePath);

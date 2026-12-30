@@ -62,6 +62,59 @@ Override the default worktree path with a custom script:
 This setting can also be configured per-repository in `.vibe.toml`. The user setting in `settings.json` takes precedence.
 :::
 
+### Prewarm
+
+Even a Copy-on-Write clone has to create every file, so a `node_modules` with
+tens of thousands of files still takes a few hundred milliseconds. With
+`prewarm`, vibe makes the next clone ahead of time and only has to rename it into
+the new worktree:
+
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
+```
+
+| Option    | Default | Description                                                  |
+| --------- | ------- | ------------------------------------------------------------ |
+| `prewarm` | `false` | Clone the directories in `[copy] dirs` ahead of the next run |
+
+This applies to every repository whose `.vibe.toml` or `.vibe.local.toml` lists
+`dirs` to copy. To decide differently for one repository, set `prewarm` in its
+[`.vibe.local.toml`](/configuration/local-config/), which takes precedence:
+
+```toml
+# .vibe.local.toml
+[copy]
+prewarm = false
+```
+
+It cannot be set in the shared `.vibe.toml`: vibe stops with an error that names the
+two places above.
+
+**How it works:**
+
+- After `vibe start` has finished, a background process clones each directory
+  matched by `dirs` into `.git/vibe-prewarm/`
+- The next `vibe start` compares the size, timestamps and inode of every file in
+  the original with what was cloned. If anything has changed, it copies the
+  directory as usual and prepares a new clone afterwards
+- One clone per directory is kept ready, so the first of several starts in quick
+  succession is the fast one
+- Set `prewarm` back to `false` and run `vibe start` once in a repository to delete
+  its prepared clones
+
+**Requirements and cost:**
+
+- macOS and Linux only
+- Worktrees must be on the same filesystem as the repository's `.git` directory.
+  Otherwise directories are copied as usual
+- On APFS, Btrfs and XFS a prepared clone shares its data with the original and
+  only takes space for metadata. On other filesystems it is a full second copy
+
 ### Skip Hash Check
 
 Disable hash verification globally (not recommended):
@@ -134,6 +187,9 @@ Replace `v0.10.0` with your installed vibe version.
   },
   "clean": {
     "fast_remove": true
+  },
+  "copy": {
+    "prewarm": true
   },
   "permissions": {
     "allow": [],

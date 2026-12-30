@@ -36,7 +36,7 @@ use crate::config::{
     RawConfig, VibeConfig, CONFIG_SEMANTICS_REV,
 };
 use crate::settings::RepoResolver;
-use crate::settings_io::verify_trust_and_read;
+use crate::settings_io::{load_user_settings, verify_trust_and_read};
 use std::path::Path;
 use vibe_core::error::{Result, VibeError};
 use vibe_core::io::Io;
@@ -85,7 +85,42 @@ pub fn load_vibe_config(
         (Some(single), None) | (None, Some(single)) => Some(single.config.normalize()),
         (None, None) => None,
     };
-    Ok(merged)
+    merged
+        .map(|config| apply_user_defaults(io, resolver, version, config))
+        .transpose()
+}
+
+/// Fill in what the user decides for all repositories in `settings.json`,
+/// unless `.vibe.local.toml` already decided it for this one.
+fn apply_user_defaults(
+    io: &impl Io,
+    resolver: &impl RepoResolver,
+    version: &str,
+    mut config: VibeConfig,
+) -> Result<VibeConfig> {
+    // Without a `[copy]` section there is nothing to prewarm.
+    if let Some(copy) = config.copy.as_mut().filter(|copy| copy.prewarm.is_none()) {
+        copy.prewarm = load_user_settings(io, resolver, version)?.copy_prewarm();
+    }
+    Ok(config)
+}
+
+/// Reject a personal setting in the file the whole team shares.
+///
+/// Why not ignore it with a warning: vibe up to v4.2.1 refuses unknown keys, so
+/// a committed `prewarm` would stop every teammate who has not updated yet.
+fn reject_personal_settings(config: &RawConfig, path: &str) -> Result<()> {
+    let copy = config.as_config().copy.as_ref();
+    if copy.and_then(|copy| copy.prewarm).is_none() {
+        return Ok(());
+    }
+    Err(VibeError::Configuration(format!(
+        "Invalid configuration in {path}:\n  \
+         - copy.prewarm: this is a personal setting and cannot be shared in {VIBE_TOML}.\n    \
+         Set it for all your repositories in ~/.config/vibe/settings.json: \
+         \"copy\": {{ \"prewarm\": true }}\n    \
+         or for this repository only, under [copy] in {VIBE_LOCAL_TOML}"
+    )))
 }
 
 /// A trusted, parsed config file plus the trust metadata needed to decide
@@ -207,6 +242,9 @@ fn load_one(
     // `trusted` implies `content` is Some; parse THOSE bytes, never re-open.
     let content = verdict.content.unwrap_or_default();
     let config = parse_vibe_config(&content, &path_str)?;
+    if file_name == VIBE_TOML {
+        reject_personal_settings(&config, &path_str)?;
+    }
     Ok(Some(LoadedFile {
         file_name,
         path: path_str.into_owned(),
@@ -707,5 +745,56 @@ mod tests {
             !msg.contains("older configuration semantics"),
             "untrusted must win over the semantics guard: {msg}"
         );
+    }
+
+    /// Load a repository whose user settings hold `copy.prewarm = setting`.
+    fn prewarm_with(
+        setting: Option<bool>,
+        base: &str,
+        local: Option<&str>,
+    ) -> Result<Option<bool>> {
+        let fx = Fixture::new();
+        let repo = fx.mkdir("repo");
+        let io = io_for(fx.path());
+        fx.write("repo/.vibe.toml", base);
+        if let Some(local) = local {
+            fx.write("repo/.vibe.local.toml", local);
+        }
+        let resolver = match local {
+            Some(local) => trust_both(&io, &repo, base, local),
+            None => trust_file(&io, &repo, VIBE_TOML, base),
+        };
+        if let Some(setting) = setting {
+            let mut settings = load_user_settings(&io, &resolver, V).unwrap();
+            let copy = serde_json::json!({ "prewarm": setting });
+            settings.extra.insert("copy".to_string(), copy);
+            save_user_settings(&io, &settings, V).unwrap();
+        }
+        let config = load_vibe_config(&io, &resolver, V, repo.to_str().unwrap())?;
+        Ok(config.and_then(|c| c.copy).and_then(|c| c.prewarm))
+    }
+
+    #[test]
+    fn the_user_setting_turns_prewarm_on_unless_the_local_file_decides() {
+        let dirs = "[copy]\ndirs = [\"node_modules\"]\n";
+        let on = Some("[copy]\nprewarm = true\n");
+        let off = Some("[copy]\nprewarm = false\n");
+
+        assert_eq!(prewarm_with(None, dirs, None).unwrap(), None);
+        assert_eq!(prewarm_with(Some(true), dirs, None).unwrap(), Some(true));
+        assert_eq!(prewarm_with(Some(true), dirs, off).unwrap(), Some(false));
+        assert_eq!(prewarm_with(None, dirs, on).unwrap(), Some(true));
+        assert_eq!(prewarm_with(Some(false), dirs, on).unwrap(), Some(true));
+    }
+
+    #[test]
+    fn the_shared_file_must_not_decide_prewarm() {
+        for value in ["true", "false"] {
+            let base = format!("[copy]\nprewarm = {value}\n");
+            let message = prewarm_with(None, &base, None).unwrap_err().to_string();
+            assert!(message.contains("personal setting"), "{message}");
+            assert!(message.contains("settings.json"), "{message}");
+            assert!(message.contains(VIBE_LOCAL_TOML), "{message}");
+        }
     }
 }
