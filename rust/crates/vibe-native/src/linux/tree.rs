@@ -16,10 +16,12 @@ use super::{file_type_of, unsupported, validate_path};
 use crate::error::{CloneError, CloneResult};
 use crate::tree_walk::visit_tree;
 use nix::errno::Errno;
+use nix::fcntl::{AtFlags, AT_FDCWD};
 use nix::sys::statfs::{statfs, BTRFS_SUPER_MAGIC};
-use nix::unistd::{lseek, Whence};
+use nix::unistd::{linkat, lseek, Whence};
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
 use std::io::{self, Read, Seek, SeekFrom};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -169,22 +171,72 @@ fn copy_file(src: &Path, dest: &Path) -> io::Result<()> {
     if !meta.is_file() {
         return Err(io::Error::other("changed type while being copied"));
     }
+    let mode = meta.mode() & 0o7777;
+    // Named only once complete, so that being killed on the way leaves nothing:
+    // the next run would keep half a file as if it were an edit.
+    if let Some(mut to) = create_unnamed(dest, mode)? {
+        copy_contents(&mut from, &mut to, &meta)?;
+        match give_name(&to, dest) {
+            // No /proc to reach the unnamed file through.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => from.rewind()?,
+            result => return result,
+        }
+    }
     let mut to = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(meta.mode() & 0o7777)
+        .mode(mode)
         .open(dest)?;
-    let copied = if is_sparse(&meta) {
-        copy_data_ranges(&mut from, &mut to, meta.len())
-    } else {
-        // `copy_file_range(2)` underneath, which reflinks on Btrfs and XFS.
-        io::copy(&mut from, &mut to).map(drop)
-    };
+    let copied = copy_contents(&mut from, &mut to, &meta);
     if copied.is_err() {
-        // The next attempt would keep a truncated file as if it were an edit.
         let _ = fs::remove_file(dest);
     }
     copied
+}
+
+/// A file on the filesystem of `dest` that has no name yet and vanishes if it
+/// never gets one. `None` where that is not possible, such as on NFS.
+fn create_unnamed(dest: &Path, mode: u32) -> io::Result<Option<File>> {
+    let parent = dest.parent().unwrap_or(Path::new("."));
+    let created = OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_TMPFILE)
+        .mode(mode)
+        .open(parent);
+    match created {
+        // EISDIR and ENOENT are how a kernel without the flag refuses it.
+        Err(e)
+            if matches!(
+                e.raw_os_error(),
+                Some(libc::EOPNOTSUPP | libc::EISDIR | libc::ENOENT | libc::EINVAL)
+            ) =>
+        {
+            Ok(None)
+        }
+        result => result.map(Some),
+    }
+}
+
+/// Fails with `AlreadyExists` rather than replacing anything at `dest`.
+fn give_name(file: &File, dest: &Path) -> io::Result<()> {
+    // Through /proc, because AT_EMPTY_PATH would need a capability.
+    let unnamed = format!("/proc/self/fd/{}", file.as_raw_fd());
+    linkat(
+        AT_FDCWD,
+        unnamed.as_str(),
+        AT_FDCWD,
+        dest,
+        AtFlags::AT_SYMLINK_FOLLOW,
+    )
+    .map_err(Into::into)
+}
+
+fn copy_contents(from: &mut File, to: &mut File, meta: &Metadata) -> io::Result<()> {
+    if is_sparse(meta) {
+        return copy_data_ranges(from, to, meta.len());
+    }
+    // `copy_file_range(2)` underneath, which reflinks on Btrfs and XFS.
+    io::copy(from, to).map(drop)
 }
 
 /// Whether the file has fewer blocks than its length needs. Small files are
@@ -387,6 +439,25 @@ mod tests {
 
         assert!(t.clone().is_err());
         assert!(!outside.join("file").exists());
+    }
+
+    #[test]
+    fn an_unfinished_file_is_never_visible() {
+        let t = Tree::new();
+        let dest = t.src().join("file");
+        let Some(mut unfinished) = create_unnamed(&dest, 0o644).unwrap() else {
+            return; // This filesystem cannot do it.
+        };
+        io::Write::write_all(&mut unfinished, b"half").unwrap();
+        assert_eq!(fs::read_dir(t.src()).unwrap().count(), 0);
+        give_name(&unfinished, &dest).unwrap();
+        assert_eq!(fs::read_to_string(&dest).unwrap(), "half");
+
+        // Losing a race for the name must not replace the winner.
+        let late = create_unnamed(&dest, 0o644).unwrap().unwrap();
+        let error = give_name(&late, &dest).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&dest).unwrap(), "half");
     }
 
     #[test]
