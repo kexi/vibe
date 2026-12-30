@@ -16,7 +16,7 @@ All notable changes to vibe are documented here.
 
 ### Changed
 
-- Directory copies on Linux now use several threads instead of running `cp`. With 21,000 files (476MB) in `node_modules` on 4 cores, the whole `vibe start` takes 309ms instead of 534ms on ext4, and 462ms instead of 586ms on XFS. The copy step alone goes from 416ms to 195ms, and from 469ms to 349ms. On Btrfs, which uses a single thread, `vibe start` is slower: 634ms instead of 537ms. macOS and Windows are not affected.
+- Directory copies on Linux now use several threads instead of running `cp`. With 21,000 files (476MB) in `node_modules` on 4 cores, the whole `vibe start` takes 291ms instead of 562ms on ext4, and 442ms instead of 585ms on XFS. The copy step alone goes from 436ms to 167ms, and from 466ms to 325ms. Btrfs, which uses a single thread, barely changes. macOS and Windows are not affected.
 - `vibe start` no longer searches inside directories that it copies as a whole. With 21,000 files in `node_modules`, this saves about 30ms per start.
 - Update `serde_json` to a version with upstream security fixes. vibe does not use the affected features.
 
