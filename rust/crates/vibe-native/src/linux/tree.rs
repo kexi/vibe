@@ -9,7 +9,7 @@
 //!
 //! Source files are opened `O_NOFOLLOW` and re-checked with `fstat`, and
 //! destination files are created `O_EXCL`, so neither side can be redirected by
-//! a symlink swapped in mid-copy. An existing destination entry is replaced,
+//! a symlink swapped in mid-copy. An existing destination entry is left alone,
 //! never written through.
 
 use super::{file_type_of, unsupported, validate_path};
@@ -31,7 +31,9 @@ const MAX_WORKERS: usize = 4;
 /// Owner bits a directory needs while its contents are being created.
 const OWNER_RWX: u32 = 0o700;
 
-/// Copy the directory `src` to `dest`, merging into `dest` if it exists.
+/// Copy the directory `src` to `dest`. If `dest` exists, only what is missing
+/// there is added: the files in it may be the branch's own version or hold
+/// edits, and both would be lost without a trace.
 ///
 /// Files share extents where the filesystem supports it. Symlinks are recreated
 /// verbatim; FIFOs, sockets and device nodes are handed to `cp`.
@@ -111,6 +113,10 @@ fn copy_entries(
         let file_type = entry.file_type()?;
         let from = entry.path();
         let to = dest.join(entry.file_name());
+        // A directory this copy created is empty, so there is nothing to ask.
+        if !created && is_kept(&to, file_type.is_dir()) {
+            continue;
+        }
         if file_type.is_dir() {
             subdirectories.push((from, to));
             continue;
@@ -118,14 +124,23 @@ fn copy_entries(
         let copied = if file_type.is_file() {
             copy_file(&from, &to)
         } else if file_type.is_symlink() {
-            fs::read_link(&from)
-                .and_then(|target| replacing(&to, || std::os::unix::fs::symlink(&target, &to)))
+            fs::read_link(&from).and_then(|target| std::os::unix::fs::symlink(target, &to))
         } else {
             copy_special(&from, &to)
         };
-        copied.map_err(|e| annotate(e, &from))?;
+        match copied {
+            // Created by someone else since `is_kept` looked: theirs stays too.
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            result => result.map_err(|e| annotate(e, &from))?,
+        }
     }
     Ok(())
+}
+
+/// Whether something at `dest` stays as it is. Only a directory that meets a
+/// directory is entered, to add what is missing inside.
+fn is_kept(dest: &Path, source_is_dir: bool) -> bool {
+    fs::symlink_metadata(dest).is_ok_and(|existing| !(source_is_dir && existing.is_dir()))
 }
 
 /// Create a directory, reporting whether it is new. An existing real directory
@@ -144,17 +159,6 @@ fn create_directory(dest: &Path, mode: u32) -> io::Result<bool> {
     }
 }
 
-/// Run `create`, and once more after removing a non-directory that is in the way.
-fn replacing<T>(dest: &Path, create: impl Fn() -> io::Result<T>) -> io::Result<T> {
-    match create() {
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            fs::remove_file(dest)?;
-            create()
-        }
-        result => result,
-    }
-}
-
 fn copy_file(src: &Path, dest: &Path) -> io::Result<()> {
     let mut from = OpenOptions::new()
         .read(true)
@@ -165,18 +169,22 @@ fn copy_file(src: &Path, dest: &Path) -> io::Result<()> {
     if !meta.is_file() {
         return Err(io::Error::other("changed type while being copied"));
     }
-    let mut to = replacing(dest, || {
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(meta.mode() & 0o7777)
-            .open(dest)
-    })?;
-    if is_sparse(&meta) {
-        return copy_data_ranges(&mut from, &mut to, meta.len());
+    let mut to = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(meta.mode() & 0o7777)
+        .open(dest)?;
+    let copied = if is_sparse(&meta) {
+        copy_data_ranges(&mut from, &mut to, meta.len())
+    } else {
+        // `copy_file_range(2)` underneath, which reflinks on Btrfs and XFS.
+        io::copy(&mut from, &mut to).map(drop)
+    };
+    if copied.is_err() {
+        // The next attempt would keep a truncated file as if it were an edit.
+        let _ = fs::remove_file(dest);
     }
-    // `copy_file_range(2)` underneath, which reflinks on Btrfs and XFS.
-    io::copy(&mut from, &mut to).map(drop)
+    copied
 }
 
 /// Whether the file has fewer blocks than its length needs. Small files are
@@ -299,49 +307,83 @@ mod tests {
     }
 
     #[test]
-    fn an_existing_destination_is_merged_into() {
+    fn an_existing_destination_only_gains_what_is_missing() {
         // `[copy] dirs = [".vscode"]` with a tracked file inside: git has already
         // checked the directory out, and `cp -r` would nest `.vscode/.vscode`.
         let t = Tree::new();
-        fs::write(t.src().join("local"), "local").unwrap();
-        fs::write(t.src().join("tracked"), "edited").unwrap();
-        fs::create_dir(t.dest()).unwrap();
-        fs::write(t.dest().join("tracked"), "committed").unwrap();
+        fs::create_dir(t.src().join("sub")).unwrap();
+        for file in ["local", "tracked", "sub/local", "sub/tracked"] {
+            fs::write(t.src().join(file), "origin").unwrap();
+        }
+        fs::create_dir_all(t.dest().join("sub")).unwrap();
+        for file in ["tracked", "sub/tracked", "only-here"] {
+            fs::write(t.dest().join(file), "worktree").unwrap();
+        }
 
         t.clone().unwrap();
 
-        assert_eq!(fs::read_to_string(t.dest().join("local")).unwrap(), "local");
-        assert_eq!(
-            fs::read_to_string(t.dest().join("tracked")).unwrap(),
-            "edited"
-        );
+        let read = |file| fs::read_to_string(t.dest().join(file)).unwrap();
+        for file in ["local", "sub/local"] {
+            assert_eq!(read(file), "origin", "{file}");
+        }
+        for file in ["tracked", "sub/tracked", "only-here"] {
+            assert_eq!(read(file), "worktree", "{file}");
+        }
         assert!(!t.dest().join("src").exists());
     }
 
     #[test]
-    fn a_symlink_in_the_destination_is_replaced_not_written_through() {
+    fn an_existing_entry_of_another_type_is_kept() {
         let t = Tree::new();
-        fs::write(t.src().join("file"), "new").unwrap();
-        fs::create_dir(t.dest()).unwrap();
-        let outside = t.dir.path().join("outside");
-        fs::write(&outside, "untouched").unwrap();
-        symlink(&outside, t.dest().join("file")).unwrap();
+        fs::write(t.src().join("file"), "origin").unwrap();
+        fs::create_dir(t.src().join("dir")).unwrap();
+        fs::write(t.src().join("dir/inside"), "origin").unwrap();
+        symlink("file", t.src().join("link")).unwrap();
+        fs::create_dir_all(t.dest().join("file")).unwrap();
+        fs::write(t.dest().join("dir"), "worktree").unwrap();
+        fs::create_dir(t.dest().join("link")).unwrap();
 
         t.clone().unwrap();
 
-        assert_eq!(fs::read_to_string(&outside).unwrap(), "untouched");
-        assert_eq!(fs::read_to_string(t.dest().join("file")).unwrap(), "new");
+        assert!(t.dest().join("file").is_dir());
+        assert_eq!(
+            fs::read_to_string(t.dest().join("dir")).unwrap(),
+            "worktree"
+        );
+        assert!(!t.dest().join("link").is_symlink());
     }
 
     #[test]
-    fn a_symlinked_destination_directory_is_refused() {
+    fn symlinks_in_the_destination_are_kept_and_not_written_through() {
         let t = Tree::new();
+        fs::write(t.src().join("file"), "new").unwrap();
         fs::create_dir(t.src().join("sub")).unwrap();
-        fs::write(t.src().join("sub/file"), "x").unwrap();
-        fs::create_dir(t.dest()).unwrap();
+        fs::write(t.src().join("sub/new"), "new").unwrap();
         let outside = t.dir.path().join("outside");
         fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("file"), "untouched").unwrap();
+        fs::create_dir(t.dest()).unwrap();
+        symlink(outside.join("file"), t.dest().join("file")).unwrap();
         symlink(&outside, t.dest().join("sub")).unwrap();
+
+        t.clone().unwrap();
+
+        assert_eq!(
+            fs::read_to_string(outside.join("file")).unwrap(),
+            "untouched"
+        );
+        assert!(!outside.join("new").exists());
+        assert!(t.dest().join("file").is_symlink());
+        assert!(t.dest().join("sub").is_symlink());
+    }
+
+    #[test]
+    fn a_symlinked_destination_is_refused() {
+        let t = Tree::new();
+        fs::write(t.src().join("file"), "x").unwrap();
+        let outside = t.dir.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        symlink(&outside, t.dest()).unwrap();
 
         assert!(t.clone().is_err());
         assert!(!outside.join("file").exists());
@@ -377,13 +419,32 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_names_the_entry_it_stopped_at() {
+    fn an_existing_fifo_is_kept() {
         let t = Tree::new();
-        // A file cannot replace a directory of the same name.
-        fs::write(t.src().join("clash"), "x").unwrap();
-        fs::create_dir_all(t.dest().join("clash/occupied")).unwrap();
-        let error = t.clone().unwrap_err().to_string();
-        assert!(error.contains("src/clash"), "{error}");
+        let made = Command::new("mkfifo").arg(t.src().join("pipe")).status();
+        assert!(made.unwrap().success());
+        fs::create_dir(t.dest()).unwrap();
+        fs::write(t.dest().join("pipe"), "worktree").unwrap();
+        t.clone().unwrap();
+        let kept = fs::read_to_string(t.dest().join("pipe")).unwrap();
+        assert_eq!(kept, "worktree");
+    }
+
+    #[test]
+    fn a_failure_names_the_entry_it_stopped_at() {
+        // The name fits next to `src`, but not below the longer destination.
+        let t = Tree::new();
+        let mut deep = t.dir.path().join("deep");
+        while deep.as_os_str().len() < 3_900 {
+            deep.push("d".repeat(100));
+        }
+        fs::create_dir_all(&deep).unwrap();
+        let name = "f".repeat(250);
+        fs::write(t.src().join(&name), "x").unwrap();
+        let error = clone_directory(&t.src(), &deep.join("dest"))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(&format!("src/{name}")), "{error}");
     }
 
     #[test]

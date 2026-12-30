@@ -382,6 +382,11 @@ impl<N: NativeClone> CopyExecutor for RealCopyExecutor<'_, N> {
                 // if the removal fails, the merge is still better than no copy.
                 if !dest_preexisting {
                     discard_own_debris(dest);
+                } else if self.selected == CopyStrategyKind::Native {
+                    // Standard overwrites what is already in `dest`, which the
+                    // native copy takes care to keep. It would not get further
+                    // either: the native copy works on every filesystem.
+                    return Err(root_cause);
                 }
                 // Fold the root cause in: the fallback's own error would
                 // otherwise be the only thing the caller warns about, hiding
@@ -850,6 +855,23 @@ mod tests {
             std::fs::read_to_string(dest.join("real.txt")).unwrap(),
             "genuine"
         );
+    }
+
+    #[test]
+    fn a_failed_merge_on_linux_does_not_overwrite_through_the_fallback() {
+        let fx = Fixture::new();
+        let src = fx.mkdir("src");
+        fx.write("src/file", "origin");
+        fx.write("dest/file", "worktree");
+        let dest = fx.join("dest");
+
+        let native = FakeNative::linux().failing_soft();
+        let exec = RealCopyExecutor::new(&native, &FakeProbe::none());
+        let result = exec.copy_directory(src.to_str().unwrap(), dest.to_str().unwrap());
+
+        assert!(result.is_err());
+        let kept = std::fs::read_to_string(dest.join("file")).unwrap();
+        assert_eq!(kept, "worktree");
     }
 
     #[cfg(unix)]

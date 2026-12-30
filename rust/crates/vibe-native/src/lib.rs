@@ -59,7 +59,8 @@ pub fn clone_file(src: &Path, dest: &Path) -> CloneResult<()> {
 ///
 /// - macOS: `clonefile()` (supports directories; `dest` must not exist)
 /// - Linux: recreates the tree on several threads, reflinking each file on
-///   Btrfs/XFS and copying it elsewhere; merges into an existing `dest`
+///   Btrfs/XFS and copying it elsewhere; adds what is missing to an
+///   existing `dest`
 /// - other: [`CloneError::Unsupported`]
 pub fn clone_directory(src: &Path, dest: &Path) -> CloneResult<()> {
     platform::clone_directory(src, dest)
