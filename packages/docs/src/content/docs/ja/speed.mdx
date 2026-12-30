@@ -10,6 +10,21 @@ import TimeChart from "../../../components/TimeChart.astro";
 
 vibeは、こうしたディレクトリを自動でコピーします。**Copy-on-Write（CoW）** に対応したファイルシステムでは、ファイルのデータを複製せずにコピーできます。
 
+35秒の動画で仕組みを紹介します（音声なし）。
+
+<video
+  controls
+  muted
+  playsinline
+  preload="none"
+  width="1920"
+  height="1080"
+  poster="/videos/copy-on-write-ja.jpg"
+  src="/videos/copy-on-write-ja.mp4"
+  aria-label="動画: 通常のコピーはすべてのデータブロックを書き直し、Copy-on-Writeは共有する。vibe start全体の時間は、2.71秒に対して0.41秒。"
+  style="width: 100%; height: auto; border-radius: 8px;"
+></video>
+
 ## Copy-on-Writeの仕組み
 
 Copy-on-Writeで作ったコピーは、はじめは元のファイルとデータを共有しています。どちらかを変更したときに、変更した部分のデータだけが新しく書き込まれます。通常のコピーと見比べてみてください。

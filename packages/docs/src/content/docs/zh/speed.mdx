@@ -10,6 +10,21 @@ import TimeChart from "../../../components/TimeChart.astro";
 
 vibe 会自动为你复制这些目录。在支持 **Copy-on-Write（CoW，写时复制）** 的文件系统上，复制时无需复制文件中的数据。
 
+下面这段 35 秒的视频介绍了基本原理（无声音）：
+
+<video
+  controls
+  muted
+  playsinline
+  preload="none"
+  width="1920"
+  height="1080"
+  poster="/videos/copy-on-write-zh.jpg"
+  src="/videos/copy-on-write-zh.mp4"
+  aria-label="视频：普通复制会重新写入所有数据块，Copy-on-Write 则共享它们。整个 vibe start 耗时 0.41 秒，而普通复制需要 2.71 秒。"
+  style="width: 100%; height: auto; border-radius: 8px;"
+></video>
+
 ## Copy-on-Write 的工作原理
 
 通过 Copy-on-Write 创建的副本，一开始与原文件共享数据。只有当其中一方被修改时，才会写入新数据，而且只写入被修改的部分。你可以把它与普通复制对比一下：
