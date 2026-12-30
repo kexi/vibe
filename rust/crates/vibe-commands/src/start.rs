@@ -134,7 +134,7 @@ where
     /// symlink creation is a cheap metadata operation run sequentially, unlike
     /// the fanned-out directory copies.
     pub symlink_creator: &'a dyn SymlinkCreator,
-    /// Runs the `[copy] prewarm` refill after this process has exited.
+    /// Runs the `copy.prewarm` refill after this process has exited.
     pub spawner: &'a dyn BackgroundSpawner,
     pub tracker: &'a (dyn ProgressTracker + Sync),
     pub version: &'a str,

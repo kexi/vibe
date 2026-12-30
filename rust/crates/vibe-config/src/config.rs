@@ -92,7 +92,9 @@ pub struct CopyConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modified: Option<bool>,
     /// Keep a clone of each `dirs` entry ready for the next `vibe start`.
-    /// Opt-in; `None` means off.
+    /// Opt-in; `None` means off. A personal choice (speed against disk space):
+    /// the loader takes it from `.vibe.local.toml` or the user settings and
+    /// rejects it in the shared `.vibe.toml`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prewarm: Option<bool>,
 }

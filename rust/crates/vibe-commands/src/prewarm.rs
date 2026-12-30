@@ -1,4 +1,4 @@
-//! `[copy] prewarm`: connects `vibe start` to vibe-copy's prepared clones.
+//! `copy.prewarm`: connects `vibe start` to vibe-copy's prepared clones.
 
 use std::path::Path;
 use vibe_config::config::VibeConfig;
@@ -30,7 +30,7 @@ pub(crate) fn begin(
     if !store.can_move_to(Path::new(worktree_path)) {
         verbose_log(
             io,
-            "Ignoring [copy] prewarm: the worktree is not on the same filesystem as the repository",
+            "Ignoring copy.prewarm: the worktree is not on the same filesystem as the repository",
             opts,
         );
         return None;

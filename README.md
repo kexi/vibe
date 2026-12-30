@@ -437,15 +437,18 @@ Vibe automatically selects the best copy strategy based on your system:
 
 #### Prewarm
 
-With `prewarm = true`, vibe clones the `dirs` in the background after each `vibe start`, so the next one only has to move the finished clone into place (macOS and Linux):
+With `prewarm` turned on, vibe clones the `dirs` in the background after each `vibe start`, so the next one only has to move the finished clone into place (macOS and Linux). It is a personal setting, so it goes into `~/.config/vibe/settings.json` and applies to all your repositories:
 
-```toml
-[copy]
-dirs = ["node_modules"]
-prewarm = true
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
 ```
 
-For requirements, disk usage and all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/#prewarm).
+To decide differently for one repository, set `prewarm` under `[copy]` in its `.vibe.local.toml`. For requirements and disk usage, see the [`settings.json` reference](https://vibe.kexi.dev/configuration/settings/#prewarm); for all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/).
 
 ### Worktree Path Configuration
 

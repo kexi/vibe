@@ -41,6 +41,18 @@
       },
       "additionalProperties": false
     },
+    "copy": {
+      "type": "object",
+      "description": "Copy configuration",
+      "properties": {
+        "prewarm": {
+          "type": "boolean",
+          "description": "Keep a clone of each copied directory ready for the next vibe start (macOS and Linux). A repository's .vibe.local.toml takes precedence",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
     "permissions": {
       "type": "object",
       "description": "Trust permissions for configuration files",

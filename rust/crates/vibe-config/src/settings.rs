@@ -158,6 +158,12 @@ impl VibeSettings {
             extra: serde_json::Map::new(),
         }
     }
+
+    /// The user's `copy.prewarm`, applied to every repository whose
+    /// `.vibe.local.toml` does not decide it. `None` when unset.
+    pub fn copy_prewarm(&self) -> Option<bool> {
+        self.extra.get("copy")?.get("prewarm")?.as_bool()
+    }
 }
 
 /// Resolves a path to its repository info and hashes files. Abstracts the

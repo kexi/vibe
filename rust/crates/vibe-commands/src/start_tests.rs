@@ -3,6 +3,7 @@
 use super::*;
 use std::cell::RefCell;
 use std::sync::LazyLock;
+use vibe_config::settings_io::save_user_settings;
 use vibe_config::worktree_path::ScriptOutput;
 use vibe_copy::copy::strategies::FakeCopyExecutor;
 use vibe_copy::copy::symlink::FakeSymlinkCreator;
@@ -859,7 +860,6 @@ fn trusted_config_repo() -> (Fixture, FakeIo, TrustResolver, String) {
 fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustResolver, String) {
     use std::collections::HashMap;
     use vibe_config::settings::{AllowEntry, RepoId, VibeSettings};
-    use vibe_config::settings_io::save_user_settings;
     use vibe_core::hash::hash_content;
 
     let fx = Fixture::new();
@@ -903,7 +903,6 @@ fn trusted_config_repo_with_content(content: &str) -> (Fixture, FakeIo, TrustRes
 fn trusted_repo_with_submodule_config() -> (Fixture, FakeIo, TrustResolver, String) {
     use std::collections::HashMap;
     use vibe_config::settings::{AllowEntry, RepoId, VibeSettings};
-    use vibe_config::settings_io::save_user_settings;
     use vibe_core::hash::hash_content;
 
     let fx = Fixture::new();
@@ -1694,10 +1693,14 @@ struct PrewarmedStart {
 
 #[cfg(unix)]
 impl PrewarmedStart {
-    fn run(config: &str, flags: &StartFlags) -> Self {
+    fn run(prewarm: bool, config: &str, flags: &StartFlags) -> Self {
         use vibe_copy::copy::{RealCopyExecutor, RealNativeClone, RealProbe};
 
         let (fx, io, resolver, repo_root) = trusted_config_repo_with_content(config);
+        let mut settings = load_user_settings(&io, &resolver, V).unwrap();
+        let copy = serde_json::json!({ "prewarm": prewarm });
+        settings.extra.insert("copy".to_string(), copy);
+        save_user_settings(&io, &settings, V).unwrap();
         fx.mkdir("repo/.git");
         fx.write("repo/node_modules/index.js", "original");
         fx.mkdir("repo/vendor");
@@ -1766,7 +1769,8 @@ impl PrewarmedStart {
 #[test]
 fn a_prepared_clone_replaces_the_copy_and_is_prepared_again() {
     let run = PrewarmedStart::run(
-        "[copy]\ndirs = [\"node_modules\", \"vendor\"]\nprewarm = true\n",
+        true,
+        "[copy]\ndirs = [\"node_modules\", \"vendor\"]\n",
         &StartFlags::default(),
     );
     assert!(run.has_clone_in_worktree());
@@ -1783,7 +1787,8 @@ fn a_prepared_clone_replaces_the_copy_and_is_prepared_again() {
 #[test]
 fn what_a_pre_start_hook_installs_is_not_missing_from_the_worktree() {
     let run = PrewarmedStart::run(
-        "[copy]\ndirs = [\"node_modules\"]\nprewarm = true\n[hooks]\npre_start = [\"install\"]\n",
+        true,
+        "[copy]\ndirs = [\"node_modules\"]\n[hooks]\npre_start = [\"install\"]\n",
         &StartFlags::default(),
     );
     assert!(!run.has_clone_in_worktree(), "the clone lacks late.js");
@@ -1795,6 +1800,7 @@ fn what_a_pre_start_hook_installs_is_not_missing_from_the_worktree() {
 #[test]
 fn prepared_clones_are_deleted_once_prewarm_is_off() {
     let run = PrewarmedStart::run(
+        false,
         "[copy]\ndirs = [\"node_modules\"]\n",
         &StartFlags::default(),
     );
@@ -1806,7 +1812,7 @@ fn prepared_clones_are_deleted_once_prewarm_is_off() {
 #[cfg(unix)]
 #[test]
 fn runs_that_copy_nothing_leave_prepared_clones_alone() {
-    let config = "[copy]\ndirs = [\"node_modules\"]\nprewarm = true\n";
+    let config = "[copy]\ndirs = [\"node_modules\"]\n";
     for flags in [
         StartFlags {
             no_copy: true,
@@ -1817,7 +1823,7 @@ fn runs_that_copy_nothing_leave_prepared_clones_alone() {
             ..Default::default()
         },
     ] {
-        let run = PrewarmedStart::run(config, &flags);
+        let run = PrewarmedStart::run(true, config, &flags);
         assert!(!run.has_clone_in_worktree());
         assert!(run.refills().is_empty());
     }
