@@ -23,6 +23,7 @@ vibe 的所有重要变更都记录在这里。
 ### 修复
 
 - 在 Linux 上，如果 `[copy] dirs` 中的目录在 worktree 中已经存在（例如其中包含由 git 跟踪的文件），现在会与已有内容合并：只添加缺少的文件，并保留已有的文件。此前 `dirs = [".vscode"]` 的副本可能会被放到 `.vscode/.vscode`。macOS 和 Windows 仍与以前一样，会覆盖同名文件。
+- 修复了 `[copy]` 的 `files` 同时匹配到 `dirs` 目录内的文件时，该目录复制变慢的问题。例如：`dirs = ["node_modules"]` 与 `files = ["**/package.json"]`。
 - `[copy]` 的模式不再匹配仓库自身 `.git` 内的文件。此前 `files = ["**/config"]` 也会匹配 `.git/config`。
 - `vibe rename` 现在会在进行任何更改之前拒绝无效的分支名以及 `@{-1}` 之类的简写。分支名和路径中的控制字符不再输出到终端，失败后显示的恢复命令也会正确地为路径加上引号。
 
