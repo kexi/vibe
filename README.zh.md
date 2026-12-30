@@ -436,15 +436,18 @@ Vibe 会根据你的系统自动选择最佳的复制策略：
 
 #### 预先克隆（prewarm）
 
-设置 `prewarm = true` 后，vibe 会在每次 `vibe start` 完成后于后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位（仅支持 macOS 和 Linux）：
+启用 `prewarm` 后，vibe 会在每次 `vibe start` 完成后于后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位（仅支持 macOS 和 Linux）。这是个人设置，因此写在 `~/.config/vibe/settings.json` 中，并应用于你的所有仓库：
 
-```toml
-[copy]
-dirs = ["node_modules"]
-prewarm = true
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
 ```
 
-关于使用条件、磁盘占用以及其他 `[copy]` 选项，请参见 [`.vibe.toml` 参考文档](https://vibe.kexi.dev/zh/configuration/vibe-toml/#预先克隆prewarm-)。
+如果想对某个仓库采用不同的设置，请在该仓库 `.vibe.local.toml` 的 `[copy]` 中设置 `prewarm`。使用条件和磁盘占用请参见 [`settings.json` 参考文档](https://vibe.kexi.dev/zh/configuration/settings/#预先克隆prewarm-)，其他 `[copy]` 选项请参见 [`.vibe.toml` 参考文档](https://vibe.kexi.dev/zh/configuration/vibe-toml/)。
 
 ### Worktree 路径配置
 

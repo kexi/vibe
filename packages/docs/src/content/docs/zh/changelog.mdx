@@ -11,7 +11,7 @@ vibe 的所有重要变更都记录在这里。
 
 ### 新增
 
-- 在 `.vibe.toml` 中设置 `[copy] prewarm = true` 后，macOS 和 Linux 上后续的 `vibe start` 会更快。每次 `vibe start` 结束后，vibe 会在后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位。在 M2 Max Mac 上，`node_modules` 含 21,000 个文件时，整个 `vibe start` 从 326 毫秒降至 103 毫秒；对于 React Native 的 64,137 个文件，则从 1,882 毫秒降至 1,268 毫秒。刚启用后或目录发生变化后的第一次执行不会变快。由于准备好的克隆会占用磁盘空间，该选项默认关闭：在 APFS、Btrfs 和 XFS 上占用很少，在其他文件系统上则相当于一份完整副本。如果 `.vibe.toml` 中含有 `prewarm`，v4.2.1 及更早版本的 vibe 会因配置错误而停止。因此在共享仓库中，需要所有人先完成更新，或者在 `.vibe.local.toml` 中仅为自己启用。详情请参见[预先克隆（prewarm）](/zh/configuration/vibe-toml/#预先克隆prewarm-)。
+- 启用新增的 `prewarm` 设置后，macOS 和 Linux 上后续的 `vibe start` 会更快。每次 `vibe start` 结束后，vibe 会在后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位。在 M2 Max Mac 上，`node_modules` 含 21,000 个文件时，整个 `vibe start` 从 326 毫秒降至 103 毫秒；对于 React Native 的 64,137 个文件，则从 1,882 毫秒降至 1,268 毫秒。刚启用后或目录发生变化后的第一次执行不会变快。由于准备好的克隆会占用磁盘空间，该选项默认关闭：在 APFS、Btrfs 和 XFS 上占用很少，在其他文件系统上则相当于一份完整副本。这是个人设置：在 `settings.json` 中写入 `"copy": { "prewarm": true }` 可对你的所有仓库启用，写在 `.vibe.local.toml` 中则只对该仓库启用。它不能写在共享的 `.vibe.toml` 中。详情请参见[预先克隆（prewarm）](/zh/configuration/settings/#预先克隆prewarm-)。
 - `vibe list --json` 新增 `id` 字段。重命名或移动 worktree 时该值保持不变，因此工具可以保存它，之后再找到同一个 worktree。删除后重新创建的 worktree 会得到新的 `id`。现有字段保持不变。详情请参见[JSON 输出](/zh/commands/list/#json-输出)。
 
 ### 变更

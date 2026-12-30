@@ -5,6 +5,8 @@ sidebar:
   order: 4
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 `settings.json`ファイルには、ローカルに保存されチームと共有されないユーザー固有の設定が含まれます。このファイルは`~/.config/vibe/settings.json`に配置されます。
 
 ## 場所
@@ -61,6 +63,46 @@ sidebar:
 :::tip
 この設定は`.vibe.toml`でリポジトリごとに設定することもできます。`settings.json`のユーザー設定が優先されます。
 :::
+
+### 事前クローン（prewarm） <Badge text="v4.3.0+" />
+
+Copy-on-Writeのクローンでもファイルは1つずつ作成されるため、数万ファイルの`node_modules`では数百ミリ秒かかります。`prewarm`を有効にすると、vibeは次に使うクローンをあらかじめ作成しておき、新しいworktreeへはリネームするだけで配置します：
+
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
+```
+
+| オプション | デフォルト | 説明                                                        |
+| ---------- | ---------- | ----------------------------------------------------------- |
+| `prewarm`  | `false`    | `[copy] dirs`のディレクトリを次回の実行前にクローンしておく |
+
+`.vibe.toml`または`.vibe.local.toml`の`dirs`にコピー対象を書いている、すべてのリポジトリに適用されます。特定のリポジトリだけ変える場合は、そのリポジトリの[`.vibe.local.toml`](/ja/configuration/local-config/)に`prewarm`を書いてください。こちらが優先されます：
+
+```toml
+# .vibe.local.toml
+[copy]
+prewarm = false
+```
+
+共有の`.vibe.toml`には書けません。書いた場合、vibeは上記の2つの設定場所を示すエラーで停止します。
+
+**仕組み：**
+
+- `vibe start`の完了後、`dirs`に一致した各ディレクトリをバックグラウンドプロセスが`.git/vibe-prewarm/`にクローンします
+- 次の`vibe start`は、元のディレクトリにある全ファイルのサイズ、タイムスタンプ、inodeをクローン時の状態と比較します。変更があれば通常どおりコピーし、その後で新しいクローンを用意します
+- 用意しておくクローンはディレクトリごとに1つです。続けて何度も`vibe start`を実行した場合、速くなるのは最初の1回です
+- `prewarm`を`false`に戻してリポジトリで`vibe start`を1回実行すると、そのリポジトリの用意済みのクローンは削除されます
+
+**条件とコスト：**
+
+- macOSとLinuxのみ対応しています
+- worktreeはリポジトリの`.git`ディレクトリと同じファイルシステム上にある必要があります。異なる場合は通常どおりコピーします
+- APFS、Btrfs、XFSでは、用意したクローンは元のデータを共有し、メタデータの分だけ容量を使います。その他のファイルシステムでは完全なコピーがもう1つ作られます
 
 ### ハッシュチェックのスキップ
 
@@ -134,6 +176,9 @@ VS Codeは`$schema`プロパティがあると自動的に補完を提供しま�
   },
   "clean": {
     "fast_remove": true
+  },
+  "copy": {
+    "prewarm": true
   },
   "permissions": {
     "allow": [],

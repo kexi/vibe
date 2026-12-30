@@ -438,15 +438,18 @@ Vibeはシステムに応じて最適なコピー戦略を自動選択します:
 
 #### 事前クローン（prewarm）
 
-`prewarm = true`を設定すると、`vibe start`の完了後に`dirs`のクローンをバックグラウンドで作成しておきます。次の`vibe start`では、できあがったクローンを移動するだけで済みます（macOSとLinuxのみ）:
+`prewarm`を有効にすると、`vibe start`の完了後に`dirs`のクローンをバックグラウンドで作成しておきます。次の`vibe start`では、できあがったクローンを移動するだけで済みます（macOSとLinuxのみ）。個人の設定なので`~/.config/vibe/settings.json`に書き、自分のすべてのリポジトリに適用されます:
 
-```toml
-[copy]
-dirs = ["node_modules"]
-prewarm = true
+```json
+{
+  "version": 3,
+  "copy": {
+    "prewarm": true
+  }
+}
 ```
 
-利用条件、ディスク使用量、その他の`[copy]`オプションについては、[`.vibe.toml`のリファレンス](https://vibe.kexi.dev/ja/configuration/vibe-toml/#事前クローンprewarm-)を参照してください。
+特定のリポジトリだけ変える場合は、そのリポジトリの`.vibe.local.toml`の`[copy]`に`prewarm`を書いてください。利用条件とディスク使用量は[`settings.json`のリファレンス](https://vibe.kexi.dev/ja/configuration/settings/#事前クローンprewarm-)、その他の`[copy]`オプションは[`.vibe.toml`のリファレンス](https://vibe.kexi.dev/ja/configuration/vibe-toml/)を参照してください。
 
 ### Worktreeパス設定
 
