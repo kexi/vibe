@@ -54,7 +54,8 @@ use vibe_config::worktree_path::{resolve_worktree_path, ScriptRunner, WorktreePa
 use vibe_copy::copy::strategies::CopyExecutor;
 use vibe_copy::copy::symlink::{create_symlinks, SymlinkCreator};
 use vibe_copy::copy_runner::{
-    copy_directories, copy_files, copy_resolved_files, resolve_copy_concurrency,
+    copy_resolved_directories, copy_resolved_files, resolve_copy_concurrency, resolve_directories,
+    without_carried_by_directories,
 };
 use vibe_copy::fast_remove::BackgroundSpawner;
 use vibe_copy::git_copy::{
@@ -127,7 +128,7 @@ where
     pub prompt: &'a P,
     pub stdin: &'a Sr,
     pub hook_runner: &'a dyn HookRunner,
-    // `+ Sync` so `copy_directories` can fan the executor/tracker across worker
+    // `+ Sync` so `copy_resolved_directories` can fan the executor/tracker across worker
     // threads (the live IndicatifTracker uses a Mutex; FakeCopyExecutor too).
     pub executor: &'a (dyn CopyExecutor + Sync),
     /// Creates the `[copy] symlink` shared-directory links. Not `Sync`-bound:
@@ -1022,48 +1023,44 @@ where
             .and_then(|c| c.files.as_deref())
             .unwrap_or(&[]);
 
-        if git_copy_files.is_empty() {
-            copy_files(
-                deps.io,
-                &deps.executor,
-                deps.tracker,
-                patterns,
-                &symlinked,
-                copy_source_root,
-                worktree_path,
-                options.dry_run,
-            );
-        } else {
-            // Configured patterns are expanded here (not inside `copy_files`) so
-            // the git-derived paths can join the SAME list: they are literal
-            // filenames, and a name containing `[`/`{`/`*`/`?` would be misread as
-            // a glob by the expander. One combined list also means one progress
-            // phase and one dedup pass across both sources.
-            let mut files = expand_copy_patterns(deps.io, patterns, copy_source_root);
-            let mut seen: HashSet<String> = files.iter().cloned().collect();
-            for file in git_copy_files {
-                if seen.insert(file.clone()) {
-                    files.push(file);
-                }
+        // Configured patterns are expanded here so the git-derived paths can join
+        // the SAME list: they are literal filenames, and a name containing
+        // `[`/`{`/`*`/`?` would be misread as a glob by the expander. One combined
+        // list also means one progress phase and one dedup pass across both sources.
+        let mut files = expand_copy_patterns(deps.io, patterns, copy_source_root);
+        let mut seen: HashSet<String> = files.iter().cloned().collect();
+        for file in git_copy_files {
+            if seen.insert(file.clone()) {
+                files.push(file);
             }
-            copy_resolved_files(
-                deps.io,
-                &deps.executor,
-                deps.tracker,
-                &files,
-                &symlinked,
-                copy_source_root,
-                worktree_path,
-                options.dry_run,
-            );
         }
 
-        let dirs = config
+        let dir_patterns = config
             .copy
             .as_ref()
             .and_then(|c| c.dirs.as_deref())
             .unwrap_or(&[]);
-        if !dirs.is_empty() {
+        // Resolved before the files are copied: a file inside one of these
+        // directories would only get in the way of copying it in one step.
+        let dirs = resolve_directories(deps.io, dir_patterns, &symlinked, copy_source_root);
+        // Not in a dry run: there is no worktree yet that could tell which
+        // directories the branch brings along, so list everything that matches.
+        if !options.dry_run {
+            files = without_carried_by_directories(files, &dirs, copy_source_root, worktree_path);
+        }
+
+        copy_resolved_files(
+            deps.io,
+            &deps.executor,
+            deps.tracker,
+            &files,
+            &symlinked,
+            copy_source_root,
+            worktree_path,
+            options.dry_run,
+        );
+
+        if !dir_patterns.is_empty() {
             let concurrency =
                 resolve_copy_concurrency(deps.io, config.copy.as_ref().and_then(|c| c.concurrency));
             let late_session;
@@ -1086,13 +1083,12 @@ where
                 None => deps.executor,
             };
             // The injected `&dyn CopyExecutor` / `&dyn ProgressTracker` are
-            // Send+Sync at the trait-object level; copy_directories needs Sync.
-            let res = copy_directories(
+            // Send+Sync at the trait-object level; the directory copy needs Sync.
+            let res = copy_resolved_directories(
                 deps.io,
                 &executor,
                 &deps.tracker,
-                dirs,
-                &symlinked,
+                &dirs,
                 copy_source_root,
                 worktree_path,
                 options.dry_run,
