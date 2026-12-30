@@ -5,6 +5,8 @@ sidebar:
   order: 4
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 The `list` command shows every worktree of the current repository in one aligned table, together with the branch it is based on, how long ago its tip was committed, and whether it has uncommitted changes.
 
 ## Usage
@@ -237,20 +239,20 @@ One exception is outside this command's control: a warning about conflicting **g
 
 Each array element is an object with these fields:
 
-| Field            | Type           | Description                                                                 |
-| ---------------- | -------------- | --------------------------------------------------------------------------- |
-| `branch`         | string \| null | The checked-out branch; `null` for a detached HEAD                          |
-| `path`           | string         | Absolute path to the worktree                                               |
-| `current`        | boolean        | Whether this is the worktree the command was invoked from                   |
-| `scratch`        | boolean        | Whether the branch is an auto-generated `scratch/<timestamp>` worktree      |
-| `name`           | string         | Always present: the branch, or the directory basename for a detached HEAD   |
-| `base`           | string \| null | The BASE column's value; `null` when it does not apply or could not be read |
-| `head`           | string \| null | The commit sha HEAD points at; `null` for an unborn branch (no commits yet) |
-| `last_commit_at` | string \| null | The tip's committer date in ISO 8601; `null` for an unborn branch           |
-| `status`         | string \| null | `"clean"` or `"dirty"`; `null` when git could not be asked                  |
-| `dirty_files`    | number \| null | How many entries `git status` reported; `null` whenever `status` is `null`  |
-| `summary`        | string         | Present **only** when `[summary]` is configured; `""` when unanswered       |
-| `id`             | string \| null | Identifies the worktree across renames; `null` when it could not be read    |
+| Field            | Type           | Description                                                                                       |
+| ---------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| `branch`         | string \| null | The checked-out branch; `null` for a detached HEAD                                                |
+| `path`           | string         | Absolute path to the worktree                                                                     |
+| `current`        | boolean        | Whether this is the worktree the command was invoked from                                         |
+| `scratch`        | boolean        | Whether the branch is an auto-generated `scratch/<timestamp>` worktree                            |
+| `name`           | string         | Always present: the branch, or the directory basename for a detached HEAD                         |
+| `base`           | string \| null | The BASE column's value; `null` when it does not apply or could not be read                       |
+| `head`           | string \| null | The commit sha HEAD points at; `null` for an unborn branch (no commits yet)                       |
+| `last_commit_at` | string \| null | The tip's committer date in ISO 8601; `null` for an unborn branch                                 |
+| `status`         | string \| null | `"clean"` or `"dirty"`; `null` when git could not be asked                                        |
+| `dirty_files`    | number \| null | How many entries `git status` reported; `null` whenever `status` is `null`                        |
+| `summary`        | string         | Present **only** when `[summary]` is configured; `""` when unanswered                             |
+| `id`             | string \| null | Identifies the worktree across renames; `null` when it could not be read <Badge text="v4.3.0+" /> |
 
 `branch`, `path`, `current` and `scratch` are the fields shipped in v3.1.0 and keep their names, types and position. New fields are only ever appended.
 

@@ -179,7 +179,7 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 環境変数は設定ファイルの値より優先されます。
 
-### 事前クローン（prewarm）
+### 事前クローン（prewarm） <Badge text="v4.3.0+" />
 
 Copy-on-Writeのクローンでもファイルは1つずつ作成されるため、数万ファイルの`node_modules`では数百ミリ秒かかります。`prewarm`を有効にすると、vibeは次に使うクローンをあらかじめ作成しておき、新しいworktreeへはリネームするだけで配置します：
 
@@ -245,7 +245,7 @@ configs = ["libs/foo", "vendor/bar"]
 - `--no-copy`はサブモジュールのcopyルールをスキップします
 - サブモジュール更新、trust、path検証、setupのいずれかに失敗すると`vibe start`は中断され、作成済みWorktreeは調査用に残ります
 
-## サマリー設定 <Badge text="v3.2.0+" />
+## サマリー設定 <Badge text="v4.0.0+" />
 
 [`vibe list`](/ja/commands/list/)にSUMMARY列を追加し、自分で用意したコマンドでその内容を埋めます。
 

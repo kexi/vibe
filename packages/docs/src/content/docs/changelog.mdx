@@ -5,6 +5,29 @@ description: Version history and release notes for vibe
 
 All notable changes to vibe are documented here.
 
+## v4.3.0
+
+**Released:** 2027-01-01
+
+### Added
+
+- `[copy] prewarm = true` in `.vibe.toml` makes later `vibe start` runs faster on macOS and Linux. After each start, vibe clones the directories listed in `dirs` in the background, so the next start only has to move the finished clone into place. On an M2 Max Mac with 21,000 files in `node_modules`, the whole `vibe start` goes from 326ms to 103ms; with the 64,137 files of React Native it goes from 1,882ms to 1,268ms. The first start after enabling it, or after the directory has changed, is not faster. It is off by default because the prepared clone takes disk space: little on APFS, Btrfs and XFS, a full second copy elsewhere. See [Prewarm](/configuration/vibe-toml/#prewarm-).
+- `vibe list --json` gains an `id` field that stays the same when a worktree is renamed or moved, so a tool can store it and find the same worktree later. A worktree that is removed and created again gets a new `id`. Existing fields are unchanged. See [JSON output](/commands/list/#json-output).
+
+### Changed
+
+- Directory copies on Linux now use several threads instead of running `cp`. Copying a `node_modules` with 21,000 files (476MB) on 4 cores takes 119ms instead of 346ms on ext4, and 264ms instead of 354ms on XFS. These times cover the copy step, not the whole `vibe start`. Btrfs barely changes, and macOS and Windows are not affected.
+- `vibe start` no longer searches inside directories that it copies as a whole. With 21,000 files in `node_modules`, this saves about 30ms per start.
+- Update `serde_json` to a version with upstream security fixes. vibe does not use the affected features.
+
+### Fixed
+
+- On Linux, a `[copy] dirs` entry that also contains files tracked by git is now merged into the new worktree. Previously `dirs = [".vscode"]` could leave the copy at `.vscode/.vscode`.
+- `[copy]` patterns no longer match files inside the repository's own `.git`. Previously `files = ["**/config"]` also matched `.git/config`.
+- `vibe rename` now rejects invalid branch names, and shorthands such as `@{-1}`, before it changes anything. Control characters in branch names and paths are no longer sent to the terminal, and the recovery commands it prints after a failure quote paths correctly.
+
+---
+
 ## v4.2.1
 
 **Released:** 2026-10-26

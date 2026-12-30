@@ -445,7 +445,7 @@ dirs = ["node_modules"]
 prewarm = true
 ```
 
-For requirements, disk usage and all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/#prewarm).
+For requirements, disk usage and all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/#prewarm-).
 
 ### Worktree Path Configuration
 

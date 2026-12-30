@@ -446,7 +446,7 @@ dirs = ["node_modules"]
 prewarm = true
 ```
 
-利用条件、ディスク使用量、その他の`[copy]`オプションについては、[`.vibe.toml`のリファレンス](https://vibe.kexi.dev/ja/configuration/vibe-toml/#事前クローンprewarm)を参照してください。
+利用条件、ディスク使用量、その他の`[copy]`オプションについては、[`.vibe.toml`のリファレンス](https://vibe.kexi.dev/ja/configuration/vibe-toml/#事前クローンprewarm-)を参照してください。
 
 ### Worktreeパス設定
 

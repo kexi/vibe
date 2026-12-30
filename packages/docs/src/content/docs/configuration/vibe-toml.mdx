@@ -187,7 +187,7 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 The environment variable takes precedence over the config file setting.
 
-### Prewarm
+### Prewarm <Badge text="v4.3.0+" />
 
 Even a Copy-on-Write clone has to create every file, so a `node_modules` with
 tens of thousands of files still takes a few hundred milliseconds. With
@@ -263,7 +263,7 @@ configs = ["libs/foo", "vendor/bar"]
 - `--no-copy` skips submodule copy rules
 - Submodule update, trust, path validation, or setup failures abort `vibe start` and leave the created worktree available for inspection
 
-## Summary Configuration <Badge text="v3.2.0+" />
+## Summary Configuration <Badge text="v4.0.0+" />
 
 Add a SUMMARY column to [`vibe list`](/commands/list/), filled in by a command you provide:
 
