@@ -22,7 +22,7 @@ All notable changes to vibe are documented here.
 
 ### Fixed
 
-- On Linux, a `[copy] dirs` entry that also contains files tracked by git is now merged into the new worktree. Previously `dirs = [".vscode"]` could leave the copy at `.vscode/.vscode`.
+- On Linux, a `[copy] dirs` directory that already exists in the worktree, for example because git tracks files in it, is now merged: only missing files are added, and files that already exist are kept. Previously `dirs = [".vscode"]` could leave the copy at `.vscode/.vscode`. macOS and Windows still overwrite files of the same name, as before.
 - `[copy]` patterns no longer match files inside the repository's own `.git`. Previously `files = ["**/config"]` also matched `.git/config`.
 - `vibe rename` now rejects invalid branch names, and shorthands such as `@{-1}`, before it changes anything. Control characters in branch names and paths are no longer sent to the terminal, and the recovery commands it prints after a failure quote paths correctly.
 
