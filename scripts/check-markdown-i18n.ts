@@ -9,7 +9,7 @@
  *   1. Repository markdown (README.md, docs/**) uses a filename suffix:
  *      `x.md` / `x.ja.md` / `x.zh.md`. Membership is DERIVED — a document is in
  *      scope only once at least one translation of it exists on disk. That is
- *      why CONTRIBUTING.md, AGENTS.md, CLAUDE.md and packages/npm/README.md
+ *      why CONTRIBUTING.md, AGENTS.md and packages/npm/README.md
  *      need no exclusion list: having no `.ja.md`/`.zh.md` sibling, they are
  *      untranslated documents, not violations. A hardcoded allowlist would have
  *      to be edited every time a doc is added and would silently rot.
