@@ -83,6 +83,7 @@ dirs = [
 - 目录会被完整复制（而非增量同步）
 - 像 `node_modules` 这样的大目录可能需要较长的复制时间
 - 复制匹配到的文件时会保留目录结构
+- 如果目录在 worktree 中已存在（其中有 git 跟踪的文件，或对已有的 worktree 运行 `vibe start`），Linux 只会添加缺少的内容，并保留已有的文件；macOS 和 Windows 会覆盖同名文件
   :::
 
 ### 未跟踪文件与已修改文件 <Badge text="v3.1.0+" />

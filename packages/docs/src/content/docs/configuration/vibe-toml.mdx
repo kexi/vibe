@@ -90,6 +90,10 @@ dirs = [
 - Directories are fully copied (not incrementally synced)
 - Large directories like `node_modules` may take time to copy
 - Directory structure is preserved when copying matched files
+- If a directory already exists in the worktree, because git tracks files in it or
+  because you run `vibe start` for an existing worktree, Linux only adds what is
+  missing and keeps the files that are there. macOS and Windows overwrite files of
+  the same name
   :::
 
 ### Untracked and Modified Files <Badge text="v3.1.0+" />
