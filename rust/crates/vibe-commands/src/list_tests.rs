@@ -576,6 +576,8 @@ fn json_output_is_parseable_and_carries_every_field() {
                 "last_commit_at": format!("iso-{}", NOW_SECS - 3_600),
                 "status": "clean",
                 "dirty_files": 0,
+                // The fixture paths do not exist on disk.
+                "id": null,
             },
             {
                 "branch": "scratch/20260101",
@@ -589,6 +591,8 @@ fn json_output_is_parseable_and_carries_every_field() {
                 "last_commit_at": format!("iso-{}", NOW_SECS - 120),
                 "status": "dirty",
                 "dirty_files": 1,
+                // The fixture paths do not exist on disk.
+                "id": null,
             },
         ])
     );
@@ -768,6 +772,8 @@ fn a_detached_worktree_is_marked_current_and_serializes_as_null() {
                 "last_commit_at": format!("iso-{}", NOW_SECS - 86_400),
                 "status": "clean",
                 "dirty_files": 0,
+                // The fixture paths do not exist on disk.
+                "id": null,
             },
             {
                 "branch": "main",
@@ -780,6 +786,8 @@ fn a_detached_worktree_is_marked_current_and_serializes_as_null() {
                 "last_commit_at": format!("iso-{}", NOW_SECS - 60),
                 "status": "clean",
                 "dirty_files": 0,
+                // The fixture paths do not exist on disk.
+                "id": null,
             },
         ])
     );
@@ -1215,6 +1223,7 @@ fn entry(
         // The selection helpers operate purely on the columns above; the
         // summary fields are irrelevant to filtering and sorting.
         summary: None,
+        id: None,
         status_payload: None,
         base_is_degraded: false,
     }

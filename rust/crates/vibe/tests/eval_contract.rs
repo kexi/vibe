@@ -1796,3 +1796,68 @@ fn list_limit_bounds_the_json_payload() {
         serde_json::from_str(&stderr).expect("stderr must be pure JSON");
     assert_eq!(parsed.as_array().map(Vec::len), Some(1), "got: {parsed}");
 }
+
+/// The `id` that `vibe list --json` reports for the worktree on `branch`.
+fn listed_id(cwd: &Path, home: &Path, branch: &str) -> String {
+    let out = run_vibe(cwd, home, &["list", "--json"]);
+    let rows: serde_json::Value = serde_json::from_slice(&out.stderr).expect("pure JSON");
+    rows.as_array()
+        .expect("payload is an array")
+        .iter()
+        .find(|row| row["branch"] == branch)
+        .unwrap_or_else(|| panic!("no row for {branch}: {rows}"))["id"]
+        .as_str()
+        .expect("id is a string")
+        .to_string()
+}
+
+/// What it guarantees: a client can store `id` and find the same worktree after
+/// `vibe rename`, and never mistakes a recreated worktree for the old one.
+///
+/// Driven through real git because both halves are facts about git: that a move
+/// leaves the administrative directory alone, and that a removed worktree's
+/// administrative name is handed out again.
+#[test]
+fn list_json_id_survives_rename_but_not_recreation() {
+    if !git_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let (main_path, first) = setup_worktrees(tmp.path(), "wt", "feat");
+    let second = tmp.path().join("other");
+    let second_arg = second.to_str().unwrap();
+    git(
+        &main_path,
+        &["worktree", "add", "-q", "-b", "other", second_arg],
+    );
+
+    // Backdated, so that the recreation below cannot land on the same timestamp
+    // however coarse the filesystem's clock is.
+    std::fs::File::options()
+        .write(true)
+        .open(main_path.join(".git/worktrees/other/commondir"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .unwrap();
+
+    let id = listed_id(&main_path, home.path(), "feat");
+    let other = listed_id(&main_path, home.path(), "other");
+    assert_eq!(listed_id(&main_path, home.path(), "main"), "main");
+    assert_ne!(id, other, "worktrees at the same commit must differ");
+
+    let out = run_vibe(&first, home.path(), &["rename", "renamed"]);
+    assert!(out.status.success(), "rename failed: {out:?}");
+    assert_eq!(listed_id(&main_path, home.path(), "renamed"), id);
+
+    // Recreate `other` at the same path, so git reuses its administrative name.
+    let gitdir = std::fs::read_to_string(second.join(".git")).unwrap();
+    git(&main_path, &["worktree", "remove", second_arg]);
+    git(&main_path, &["worktree", "add", "-q", second_arg, "other"]);
+    assert_eq!(
+        std::fs::read_to_string(second.join(".git")).unwrap(),
+        gitdir,
+        "precondition: git reused the administrative directory name"
+    );
+    assert_ne!(listed_id(&main_path, home.path(), "other"), other);
+}
