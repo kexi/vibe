@@ -3,7 +3,7 @@ title: vibeへようこそ
 description: Git Worktreeを簡単に管理するCLIツール
 template: splash
 hero:
-  tagline: Git Worktreeを簡単に管理。作成、切り替え、クリーンアップを効率的に。
+  tagline: Git Worktreeを簡単に管理。node_modulesもCopy-on-Writeですばやくコピー。
   actions:
     - text: はじめる
       link: /ja/getting-started/
@@ -15,6 +15,7 @@ hero:
 ---
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
+import CowDiagram from "../../../components/CowDiagram.astro";
 
 ## デモ
 
@@ -32,6 +33,11 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
   <Card title="シンプルなコマンド" icon="terminal">
     2つのメインコマンドだけ: `vibe start`でWorktree作成、`vibe clean`で削除。
   </Card>
+  <Card title="Copy-on-Writeで高速" icon="rocket">
+    APFS、Btrfs、XFSでは、データを複製せずに`node_modules`をコピー。17,789ファイルでの`vibe
+    start`全体の時間は、通常のコピーの2.71秒に対して0.41秒（M2
+    MaxのMacで測定）。[仕組みを見る](/ja/speed/)
+  </Card>
   <Card title="冪等な操作" icon="approve-check">
     `vibe start`を複数回実行しても安全 - 既存のWorktreeは適切に処理されます。
   </Card>
@@ -42,6 +48,14 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
     SHA-256ハッシュ検証で設定ファイルの不正な変更を防止。
   </Card>
 </CardGrid>
+
+## 速さの理由
+
+新しいworktreeには、専用の`node_modules`が必要です。Copy-on-Writeなら、どちらかを変更するまで元のデータを共有できます。
+
+<CowDiagram />
+
+[測定結果と対応ファイルシステム](/ja/speed/)
 
 ## クイックスタート
 

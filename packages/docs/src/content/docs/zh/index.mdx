@@ -3,7 +3,7 @@ title: 欢迎使用 vibe
 description: 轻松管理 Git Worktree 的命令行工具
 template: splash
 hero:
-  tagline: 轻松管理 Git Worktree。创建、切换、清理，一气呵成。
+  tagline: 轻松管理 Git Worktree。借助 Copy-on-Write，快速复制 node_modules。
   actions:
     - text: 快速开始
       link: /zh/getting-started/
@@ -15,6 +15,7 @@ hero:
 ---
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
+import CowDiagram from "../../../components/CowDiagram.astro";
 
 ## 演示
 
@@ -32,6 +33,11 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
   <Card title="简单的命令" icon="terminal">
     只有两个主要命令：`vibe start` 创建 worktree，`vibe clean` 删除它。
   </Card>
+  <Card title="Copy-on-Write 带来的速度" icon="rocket">
+    在 APFS、Btrfs 和 XFS 上，复制 `node_modules` 时无需复制数据。包含 17,789
+    个文件时，整个 `vibe start` 耗时 0.41 秒，而普通复制需要 2.71 秒（在 M2 Max
+    Mac 上测量）。[了解原理](/zh/speed/)
+  </Card>
   <Card title="幂等的操作" icon="approve-check">
     多次运行 `vibe start` 也很安全 —— 它会妥善处理已存在的 worktree。
   </Card>
@@ -42,6 +48,14 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
     SHA-256 哈希校验可防止配置文件被未经授权地修改。
   </Card>
 </CardGrid>
+
+## 为什么快
+
+新的 worktree 需要自己的 `node_modules`。借助 Copy-on-Write，在任意一方被修改之前，它都与原 worktree 共享数据。
+
+<CowDiagram />
+
+[测量结果与支持的文件系统](/zh/speed/)
 
 ## 快速开始
 

@@ -1,0 +1,76 @@
+---
+title: Speed and Copy-on-Write
+description: How vibe copies node_modules into a new worktree without copying its data
+---
+
+import CowDiagram from "../../components/CowDiagram.astro";
+import TimeChart from "../../components/TimeChart.astro";
+
+`git worktree add` only checks out the files that Git tracks. Everything else, such as `node_modules` or build caches, is missing from the new worktree, and you have to install or build it again.
+
+vibe copies those directories for you. On filesystems with **Copy-on-Write (CoW)**, it does so without copying the data in the files.
+
+## How Copy-on-Write works
+
+A copy made with Copy-on-Write starts out sharing its data with the original. Data is only written when one of the two changes, and only for the part that changed. Compare it with a full copy:
+
+<CowDiagram />
+
+- **It is quick.** The contents of the files are neither read nor written.
+- **It saves disk space.** A second `node_modules` takes up little more than the list of its files.
+- **It is safe.** The two worktrees are independent. Changing or deleting a file in one never affects the other. This is the difference from a symlink, where both worktrees use the same directory.
+
+## What it means for `vibe start`
+
+The time for the whole command, with a `node_modules` of 17,789 files (360MB):
+
+<TimeChart
+  label="Time for the whole vibe start command"
+  rows={[
+    { name: "Full copy", seconds: 2.71 },
+    { name: "Copy-on-Write", seconds: 0.41, highlight: true },
+  ]}
+/>
+
+Measured on an M2 Max Mac with APFS, average of 3 runs. The times are from [the pull request](https://github.com/kexi/vibe/pull/644) that made Copy-on-Write work for nested directories: before it, vibe made a full copy in this case.
+
+Your times depend on the number of files. Copy-on-Write skips the data, but every file still has to be created, so more files take longer. The time Git needs to check out the tracked files, and the time your hooks take, stay the same.
+
+## Where it works
+
+| Filesystem    | Platform | How directories are copied                 |
+| ------------- | -------- | ------------------------------------------ |
+| APFS          | macOS    | Copy-on-Write                              |
+| Btrfs         | Linux    | Copy-on-Write                              |
+| XFS           | Linux    | Copy-on-Write, if XFS reflinks are enabled |
+| ext4          | Linux    | Full copy                                  |
+| NTFS and ReFS | Windows  | Full copy with `robocopy /MT`              |
+
+You do not need to configure anything: vibe picks the best method, and falls back to a full copy where Copy-on-Write is not available. For Copy-on-Write, the new worktree has to be on the same filesystem as the original.
+
+On WSL2, the default filesystem is ext4. To use Copy-on-Write there, see [WSL2 + btrfs](/recipes/wsl2-btrfs/).
+
+## Try it
+
+List the directories to copy in `.vibe.toml`:
+
+```toml
+[copy]
+dirs = ["node_modules"]
+```
+
+Then trust the file and create a worktree:
+
+```bash
+vibe trust
+vibe start feat/new-feature
+```
+
+## Removing worktrees
+
+`vibe clean` does not make you wait for thousands of files to be deleted either. It moves the worktree out of the way and deletes it in the background. See [Fast Remove](/configuration/settings/#fast-remove-clean-performance).
+
+## Related
+
+- [Copy Performance Optimization](/configuration/vibe-toml/#copy-performance-optimization-) - The copy method for each system
+- [`.vibe.toml`](/configuration/vibe-toml/) - All options for copying files and directories

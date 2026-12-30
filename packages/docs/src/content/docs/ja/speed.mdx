@@ -1,0 +1,76 @@
+---
+title: 速さとCopy-on-Write
+description: データを複製せずに、新しいworktreeへnode_modulesをコピーする仕組み
+---
+
+import CowDiagram from "../../../components/CowDiagram.astro";
+import TimeChart from "../../../components/TimeChart.astro";
+
+`git worktree add`が用意するのは、Gitで管理しているファイルだけです。`node_modules`やビルドキャッシュなどは新しいworktreeに含まれないため、インストールやビルドをやり直すことになります。
+
+vibeは、こうしたディレクトリを自動でコピーします。**Copy-on-Write（CoW）** に対応したファイルシステムでは、ファイルのデータを複製せずにコピーできます。
+
+## Copy-on-Writeの仕組み
+
+Copy-on-Writeで作ったコピーは、はじめは元のファイルとデータを共有しています。どちらかを変更したときに、変更した部分のデータだけが新しく書き込まれます。通常のコピーと見比べてみてください。
+
+<CowDiagram />
+
+- **速い:** ファイルの中身を読み書きしません。
+- **容量を節約できる:** 2つ目の`node_modules`が使う容量は、ファイルの一覧などの管理情報とほぼ同じです。
+- **安全:** 2つのworktreeは独立しています。片方でファイルを変更したり削除したりしても、もう片方には影響しません。両方が同じディレクトリを使うシンボリックリンクとは、この点が違います。
+
+## `vibe start`にかかる時間
+
+17,789ファイル（360MB）の`node_modules`があるときの、コマンド全体の時間です。
+
+<TimeChart
+  label="vibe startコマンド全体の時間"
+  rows={[
+    { name: "通常のコピー", seconds: 2.71 },
+    { name: "Copy-on-Write", seconds: 0.41, highlight: true },
+  ]}
+/>
+
+M2 MaxのMac（APFS）で3回測った平均です。数値は、入れ子のディレクトリでもCopy-on-Writeが使われるようにした[プルリクエスト](https://github.com/kexi/vibe/pull/644)のものです。それ以前のvibeは、この場合に通常のコピーをしていました。
+
+かかる時間はファイル数によって変わります。Copy-on-Writeでもファイルは1つずつ作るため、数が多いほど時間がかかります。Gitが管理対象のファイルを展開する時間と、フックの実行時間は変わりません。
+
+## 対応しているファイルシステム
+
+| ファイルシステム | プラットフォーム | ディレクトリのコピー方法                  |
+| ---------------- | ---------------- | ----------------------------------------- |
+| APFS             | macOS            | Copy-on-Write                             |
+| Btrfs            | Linux            | Copy-on-Write                             |
+| XFS              | Linux            | Copy-on-Write（XFSのreflinkが有効な場合） |
+| ext4             | Linux            | 通常のコピー                              |
+| NTFS、ReFS       | Windows          | `robocopy /MT`による通常のコピー          |
+
+設定は不要です。vibeが最適な方法を選び、Copy-on-Writeを使えない環境では通常のコピーに切り替えます。Copy-on-Writeを使うには、新しいworktreeを元のworktreeと同じファイルシステムに置く必要があります。
+
+WSL2の標準のファイルシステムはext4です。WSL2でCopy-on-Writeを使う方法は、[WSL2 + btrfs](/ja/recipes/wsl2-btrfs/)をご覧ください。
+
+## 使ってみる
+
+コピーするディレクトリを`.vibe.toml`に書きます。
+
+```toml
+[copy]
+dirs = ["node_modules"]
+```
+
+このファイルを信頼済みにして、worktreeを作成します。
+
+```bash
+vibe trust
+vibe start feat/new-feature
+```
+
+## worktreeの削除
+
+`vibe clean`も、大量のファイルの削除が終わるのを待つ必要はありません。worktreeを別の場所へ移動し、バックグラウンドで削除します。詳しくは[高速削除](/ja/configuration/settings/#高速削除cleanパフォーマンス)をご覧ください。
+
+## 関連項目
+
+- [コピーパフォーマンスの最適化](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化-) - 環境ごとのコピー方法
+- [`.vibe.toml`](/ja/configuration/vibe-toml/) - ファイルとディレクトリのコピーに関するすべてのオプション
