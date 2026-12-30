@@ -2,7 +2,7 @@
 
 # ネイティブクローン実装
 
-> **歴史的な注記:** ここで説明している TypeScript ランタイムの分岐は、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、ネイティブの CoW 実装は `rust/crates/vibe-native`（`rust/crates/vibe-core` に静的リンク）にあります。このドキュメントは設計の歴史として残しています。
+> **歴史的な注記:** ここで説明している TypeScript ランタイムの分岐は、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、ネイティブの CoW 実装は `rust/crates/vibe-native`（`rust/crates/vibe-copy` に静的リンク）にあります。このドキュメントは設計の歴史として残しています。
 
 この履歴ドキュメントでは、TypeScript 時代の実装がネイティブの Copy-on-Write（CoW）操作に Rust を使用していた理由と、Deno と Node.js ランタイム間での実装の違いについて説明します。
 

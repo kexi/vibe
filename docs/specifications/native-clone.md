@@ -2,7 +2,7 @@
 
 # Native Clone Implementation
 
-> **Historical note:** The TypeScript runtime split described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the native CoW implementation lives in `rust/crates/vibe-native` (statically linked into `rust/crates/vibe-core`). This document is retained as design history.
+> **Historical note:** The TypeScript runtime split described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the native CoW implementation lives in `rust/crates/vibe-native` (statically linked into `rust/crates/vibe-copy`). This document is retained as design history.
 
 This historical document explains why the TypeScript-era implementation used Rust for native Copy-on-Write (CoW) operations and how that implementation differed between Deno and Node.js runtimes.
 

@@ -2,7 +2,7 @@
 
 # Multi-Runtime Support
 
-> **历史性说明：** 此处描述的 TypeScript 实现已在 Rust 移植的 Phase 6 中被删除。vibe 现在是单一的 Rust 二进制文件，worktree 逻辑位于 `rust/crates/vibe-core`。本文档作为设计历史保留。
+> **历史性说明：** 此处描述的 TypeScript 实现已在 Rust 移植的 Phase 6 中被删除。vibe 现在是单一的 Rust 二进制文件，worktree 逻辑位于 `rust/crates/vibe-commands`。本文档作为设计历史保留。
 
 在 TypeScript 时代的实现中，vibe 提供了一个运行时抽象层，使 CLI 能够在包括 Deno、Node.js 和 Bun 在内的多个 JavaScript/TypeScript 运行时上运行。当前实现是单一的 Rust 二进制文件，不支持 Deno。
 

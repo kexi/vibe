@@ -135,7 +135,7 @@ Commands never print. They return an `Outcome` (`rust/crates/vibe-core/src/outco
 - `rust/crates/vibe-native/src/lib.rs` — `validate_file_type` via `symlink_metadata` accepts only regular files and directories; symlinks, devices, sockets, and FIFOs are rejected.
 - macOS (`darwin.rs`): `clonefile(CLONE_NOFOLLOW)` with errno captured **immediately** via `__error()` (any intervening libc call clobbers it).
 - Linux (`linux.rs`): open `O_NOFOLLOW`, `fstat` the **fd** (not the path), then `FICLONE`.
-- **Fallback rule**: `CopyError::UnsupportedFileType` is a **hard** error and must never fall back to `Standard` — a follow-the-link copy would reintroduce CWE-59. Only soft failures (tool missing, strategy unavailable, Linux `clone_directory` returning `Unsupported`) may fall back.
+- **Fallback rule**: `CopyError::UnsupportedFileType` is a **hard** error and must never fall back to `Standard` — a follow-the-link copy would reintroduce CWE-59. Only soft failures (tool missing, strategy unavailable, a native copy that failed) may fall back.
 - Flags must stay consistent across platforms (Issue #231 regression).
 
 ### 9. Network (`vibe upgrade`)

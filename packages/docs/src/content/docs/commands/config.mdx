@@ -1,11 +1,13 @@
 ---
 title: vibe config
-description: Display current configuration
+description: Display your user settings
 sidebar:
   order: 5
 ---
 
-The `config` command displays the current effective configuration.
+The `config` command prints the location and contents of your user settings file, [`settings.json`](/configuration/settings/).
+
+It does not show `.vibe.toml` or `.vibe.local.toml`. To check what those files do, see [below](#checking-a-repositorys-configuration).
 
 ## Usage
 
@@ -15,46 +17,44 @@ vibe config
 
 ## Output
 
-Shows the merged configuration from `.vibe.toml` and `.vibe.local.toml`:
+The output goes to stderr. This example is shortened:
 
-```bash
+```
 $ vibe config
-Copy:
-  files: [".env", ".env.local"]
-  dirs: ["node_modules", ".cache"]
+Settings file: /home/you/.config/vibe/settings.json
 
-Hooks:
-  pre_start: ["echo 'Starting'"]
-  post_start: ["pnpm install", "pnpm build"]
-  pre_clean: ["git stash"]
-  post_clean: ["echo 'Done'"]
+{
+  "version": 3,
+  "skipHashCheck": false,
+  "permissions": {
+    "allow": [
+      {
+        "repoId": {
+          "remoteUrl": "github.com/you/repo"
+        },
+        "relativePath": ".vibe.toml",
+        "hashes": ["5202c0cd05b6..."]
+      }
+    ],
+    "deny": []
+  }
+}
 ```
 
-## Use Cases
+`permissions` records the configuration files you have approved with [`vibe trust`](/commands/trust/).
 
-### Verify Configuration
-
-Check that your configuration is set up correctly before creating a worktree:
+## Checking a Repository's Configuration
 
 ```bash
-vibe config
-vibe start feat/new-feature
-```
+# Is .vibe.toml trusted?
+vibe verify
 
-### Debug Merging
-
-See how `.vibe.toml` and `.vibe.local.toml` are merged:
-
-```bash
-# Check merged result
-vibe config
-
-# Compare with individual files
-cat .vibe.toml
-cat .vibe.local.toml
+# What would the merged .vibe.toml and .vibe.local.toml do?
+vibe start feat/new-feature --dry-run
 ```
 
 ## Related
 
-- [Configuration](/configuration/) - How to configure vibe
+- [settings.json](/configuration/settings/) - Available user settings
+- [.vibe.toml](/configuration/vibe-toml/) - Shared repository configuration
 - [.vibe.local.toml](/configuration/local-config/) - Local overrides

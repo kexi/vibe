@@ -1,11 +1,13 @@
 ---
 title: vibe config
-description: 显示当前配置
+description: 显示用户设置
 sidebar:
   order: 5
 ---
 
-`config` 命令用于显示当前生效的配置。
+`config` 命令用于显示用户设置文件 [`settings.json`](/zh/configuration/settings/) 的位置和内容。
+
+它不会显示 `.vibe.toml` 或 `.vibe.local.toml`。如何检查这两个文件的效果，请参见[下文](#检查仓库的配置)。
 
 ## 使用方法
 
@@ -15,46 +17,44 @@ vibe config
 
 ## 输出
 
-显示由 `.vibe.toml` 和 `.vibe.local.toml` 合并后的配置：
+输出写入 stderr。以下示例有所删减：
 
-```bash
+```
 $ vibe config
-Copy:
-  files: [".env", ".env.local"]
-  dirs: ["node_modules", ".cache"]
+Settings file: /home/you/.config/vibe/settings.json
 
-Hooks:
-  pre_start: ["echo 'Starting'"]
-  post_start: ["pnpm install", "pnpm build"]
-  pre_clean: ["git stash"]
-  post_clean: ["echo 'Done'"]
+{
+  "version": 3,
+  "skipHashCheck": false,
+  "permissions": {
+    "allow": [
+      {
+        "repoId": {
+          "remoteUrl": "github.com/you/repo"
+        },
+        "relativePath": ".vibe.toml",
+        "hashes": ["5202c0cd05b6..."]
+      }
+    ],
+    "deny": []
+  }
+}
 ```
 
-## 使用场景
+`permissions` 记录了你通过 [`vibe trust`](/zh/commands/trust/) 批准的配置文件。
 
-### 确认配置
-
-在创建 worktree 之前确认配置是否正确：
+## 检查仓库的配置
 
 ```bash
-vibe config
-vibe start feat/new-feature
-```
+# .vibe.toml 是否已被信任？
+vibe verify
 
-### 调试合并结果
-
-查看 `.vibe.toml` 与 `.vibe.local.toml` 是如何合并的：
-
-```bash
-# 查看合并后的结果
-vibe config
-
-# 与各个文件进行对比
-cat .vibe.toml
-cat .vibe.local.toml
+# 合并后的 .vibe.toml 和 .vibe.local.toml 会执行什么？
+vibe start feat/new-feature --dry-run
 ```
 
 ## 相关内容
 
-- [配置](/zh/configuration/) - 如何配置 vibe
+- [settings.json](/zh/configuration/settings/) - 可用的用户设置
+- [.vibe.toml](/zh/configuration/vibe-toml/) - 仓库的共享配置
 - [.vibe.local.toml](/zh/configuration/local-config/) - 本地覆盖设置

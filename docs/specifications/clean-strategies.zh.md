@@ -2,7 +2,7 @@
 
 # Clean Strategies
 
-> **历史说明：** 本文所述的 TypeScript 实现（`packages/core`，例如 `fast-remove.ts`）已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，clean 逻辑位于 `rust/crates/vibe-core`（原生回收站支持位于 `rust/crates/vibe-native`）。本文档作为设计历史保留。
+> **历史说明：** 本文所述的 TypeScript 实现（`packages/core`，例如 `fast-remove.ts`）已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，clean 逻辑位于 `rust/crates/vibe-copy`（原生回收站支持位于 `rust/crates/vibe-native`）。本文档作为设计历史保留。
 
 vibe 在 `vibe clean` 命令中采用了称为 “Trash Strategy（回收站策略）” 的快速删除策略，通过即时响应来提升用户体验。
 
@@ -89,13 +89,13 @@ Trash Strategy 的工作方式是：先将目标目录 rename 到一个临时位
 
 该清理会在每次 clean 操作后自动执行。
 
-**实现文件：** `rust/crates/vibe-core/src/fast_remove.rs`
+**实现文件：** `rust/crates/vibe-copy/src/fast_remove.rs`
 
 ### Standard Strategy
 
 使用标准的 `git worktree remove` 命令。当 Trash Strategy 失败或被禁用时，作为回退方案使用。
 
-**实现文件：** `rust/crates/vibe-core/src/commands/clean.rs`
+**实现文件：** `rust/crates/vibe-commands/src/clean.rs`
 
 ## 配置
 
@@ -136,17 +136,17 @@ post_clean = ["echo 'Cleanup complete'"]
 rust/crates/
 ├── vibe-native/
 │   └── src/lib.rs        # 通过 trash crate 实现的跨平台回收站绑定
-└── vibe-core/src/
-    ├── fast_remove.rs    # Trash Strategy 实现
-    │   ├── is_fast_remove_supported()
-    │   ├── trash_name()
-    │   ├── move_to_system_trash()        # 原生回收站 + 平台回退方案
-    │   ├── move_to_macos_trash_via_osascript()
-    │   ├── spawn_background_delete()
-    │   ├── fast_remove_directory()
-    │   └── cleanup_stale_trash()
-    └── commands/
-        └── clean.rs      # Clean 命令实现
+├── vibe-commands/
+│   └── src/clean.rs      # Clean 命令实现
+└── vibe-copy/src/
+    └── fast_remove.rs    # Trash Strategy 实现
+        ├── is_fast_remove_supported()
+        ├── trash_name()
+        ├── move_to_system_trash()        # 原生回收站 + 平台回退方案
+        ├── move_to_macos_trash_via_osascript()
+        ├── spawn_background_delete()
+        ├── fast_remove_directory()
+        └── cleanup_stale_trash()
 ```
 
 **函数说明：**
@@ -166,7 +166,7 @@ rust/crates/
 clean 命令会根据用户设置自动选择合适的策略：
 
 ```rust
-// From rust/crates/vibe-core/src/commands/clean.rs
+// From rust/crates/vibe-commands/src/clean.rs
 let should_fast = use_fast_remove && is_fast_remove_supported();
 
 if should_fast {

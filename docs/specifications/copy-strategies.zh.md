@@ -2,7 +2,7 @@
 
 # 复制策略
 
-> **历史说明：** 本文所述的 TypeScript 实现（Deno API / `packages/core`）已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，复制逻辑位于 `rust/crates/vibe-core`（原生 CoW 位于 `rust/crates/vibe-native`）。本文档作为设计历史保留。
+> **历史说明：** 本文所述的 TypeScript 实现（Deno API / `packages/core`）已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，复制逻辑位于 `rust/crates/vibe-copy`（原生 CoW 位于 `rust/crates/vibe-native`）。下文的策略优先顺序也已过时（尤其是 Linux），当前行为请参见[复制性能优化](https://vibe.kexi.dev/zh/configuration/vibe-toml/#复制性能优化-)。本文档作为设计历史保留。
 
 vibe 在目录复制中利用 Copy-on-Write (CoW)，以实现快速且节省磁盘空间的操作。
 

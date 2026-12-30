@@ -15,18 +15,20 @@ vibe scratch [options]
 
 ## Options
 
-`vibe scratch` accepts the same options as [`vibe start`](/commands/start/), except for `--claude-code-worktree-hook`.
+`vibe scratch` accepts the same options as [`vibe start`](/commands/start/), except for `--force` and `--claude-code-worktree-hook`.
 
-| Option            | Description                                |
-| ----------------- | ------------------------------------------ |
-| `--reuse`         | Use an existing branch (rarely meaningful) |
-| `--base <ref>`    | Base branch/commit for the new branch      |
-| `--track`         | Set upstream tracking when using `--base`  |
-| `--no-hooks`      | Skip pre-start and post-start hooks        |
-| `--no-copy`       | Skip file and directory copying            |
-| `-n`, `--dry-run` | Preview operations without executing       |
-| `-V`, `--verbose` | Show detailed output                       |
-| `-q`, `--quiet`   | Suppress non-essential output              |
+| Option             | Description                                    |
+| ------------------ | ---------------------------------------------- |
+| `--reuse`          | Use an existing branch (rarely meaningful)     |
+| `--base <ref>`     | Base branch/commit for the new branch          |
+| `--track`          | Set upstream tracking when using `--base`      |
+| `--no-hooks`       | Skip pre-start and post-start hooks            |
+| `--no-copy`        | Skip file and directory copying                |
+| `--copy-untracked` | Also copy untracked files that are not ignored |
+| `--copy-modified`  | Also copy tracked files with unstaged changes  |
+| `-n`, `--dry-run`  | Preview operations without executing           |
+| `-V`, `--verbose`  | Show detailed output                           |
+| `-q`, `--quiet`    | Suppress non-essential output                  |
 
 ## Examples
 
@@ -63,8 +65,8 @@ The generated branch name is `scratch/<YYYYMMDD-HHMMSS>` in local time. The form
 
 Once the name is generated, `vibe scratch` runs the exact same flow as `vibe start`:
 
-1. **Pre-start hooks** in origin repository
-2. **Worktree creation**
+1. **Worktree creation**
+2. **Pre-start hooks** in origin repository
 3. **File copying**
 4. **Post-start hooks** in new worktree
 5. **Directory change** to the new worktree

@@ -2,7 +2,7 @@
 
 # Copy Strategies
 
-> **Historical note:** The TypeScript implementation (Deno APIs / `packages/core`) described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the copy logic lives in `rust/crates/vibe-core` (with native CoW in `rust/crates/vibe-native`). This document is retained as design history.
+> **Historical note:** The TypeScript implementation (Deno APIs / `packages/core`) described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the copy logic lives in `rust/crates/vibe-copy` (with native CoW in `rust/crates/vibe-native`). The strategy order below is out of date too, notably on Linux; for current behavior see [Copy Performance Optimization](https://vibe.kexi.dev/configuration/vibe-toml/#copy-performance-optimization-). This document is retained as design history.
 
 vibe leverages Copy-on-Write (CoW) for directory copying to achieve fast and disk-efficient operations.
 

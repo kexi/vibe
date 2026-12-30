@@ -1,11 +1,13 @@
 ---
 title: vibe config
-description: 現在の設定を表示
+description: ユーザー設定を表示
 sidebar:
   order: 5
 ---
 
-`config`コマンドは現在有効な設定を表示します。
+`config`コマンドは、ユーザー設定ファイル[`settings.json`](/ja/configuration/settings/)の場所と内容を表示します。
+
+`.vibe.toml`と`.vibe.local.toml`の内容は表示しません。これらの動作を確認する方法は[後述](#リポジトリの設定を確認する)します。
 
 ## 使い方
 
@@ -15,46 +17,44 @@ vibe config
 
 ## 出力
 
-`.vibe.toml`と`.vibe.local.toml`がマージされた設定を表示します：
+出力先はstderrです。以下は一部を省略した例です：
 
-```bash
+```
 $ vibe config
-Copy:
-  files: [".env", ".env.local"]
-  dirs: ["node_modules", ".cache"]
+Settings file: /home/you/.config/vibe/settings.json
 
-Hooks:
-  pre_start: ["echo 'Starting'"]
-  post_start: ["pnpm install", "pnpm build"]
-  pre_clean: ["git stash"]
-  post_clean: ["echo 'Done'"]
+{
+  "version": 3,
+  "skipHashCheck": false,
+  "permissions": {
+    "allow": [
+      {
+        "repoId": {
+          "remoteUrl": "github.com/you/repo"
+        },
+        "relativePath": ".vibe.toml",
+        "hashes": ["5202c0cd05b6..."]
+      }
+    ],
+    "deny": []
+  }
+}
 ```
 
-## ユースケース
+`permissions`には、[`vibe trust`](/ja/commands/trust/)で承認した設定ファイルが記録されています。
 
-### 設定の確認
-
-Worktreeを作成する前に設定が正しくセットアップされているか確認：
+## リポジトリの設定を確認する
 
 ```bash
-vibe config
-vibe start feat/new-feature
-```
+# .vibe.tomlは信頼済みか
+vibe verify
 
-### マージのデバッグ
-
-`.vibe.toml`と`.vibe.local.toml`がどのようにマージされているか確認：
-
-```bash
-# マージ結果を確認
-vibe config
-
-# 個別ファイルと比較
-cat .vibe.toml
-cat .vibe.local.toml
+# マージ後の.vibe.tomlと.vibe.local.tomlで何が実行されるか
+vibe start feat/new-feature --dry-run
 ```
 
 ## 関連
 
-- [設定](/ja/configuration/) - vibeの設定方法
+- [settings.json](/ja/configuration/settings/) - 利用できるユーザー設定
+- [.vibe.toml](/ja/configuration/vibe-toml/) - リポジトリの共有設定
 - [.vibe.local.toml](/ja/configuration/local-config/) - ローカル上書き

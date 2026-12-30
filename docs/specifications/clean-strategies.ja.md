@@ -2,7 +2,7 @@
 
 # Clean Strategies
 
-> **歴史的な注記:** ここで説明している TypeScript 実装（`packages/core` の `fast-remove.ts` など）は、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、clean のロジックは `rust/crates/vibe-core`（ネイティブのゴミ箱サポートは `rust/crates/vibe-native`）にあります。このドキュメントは設計の歴史として残しています。
+> **歴史的な注記:** ここで説明している TypeScript 実装（`packages/core` の `fast-remove.ts` など）は、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、clean のロジックは `rust/crates/vibe-copy`（ネイティブのゴミ箱サポートは `rust/crates/vibe-native`）にあります。このドキュメントは設計の歴史として残しています。
 
 vibe は `vibe clean` コマンドにおいて、「Trash Strategy（ゴミ箱戦略）」と呼ばれる高速削除戦略を使用し、即座に応答を返すことでユーザー体験を向上させています。
 
@@ -89,13 +89,13 @@ Trash Strategy は、対象ディレクトリを一時的な場所に rename し
 
 このクリーンアップは各 clean 操作後に自動的に実行されます。
 
-**実装ファイル:** `rust/crates/vibe-core/src/fast_remove.rs`
+**実装ファイル:** `rust/crates/vibe-copy/src/fast_remove.rs`
 
 ### Standard Strategy
 
 標準の `git worktree remove` コマンドを使用します。Trash Strategy が失敗した場合や無効化されている場合のフォールバックとして使用されます。
 
-**実装ファイル:** `rust/crates/vibe-core/src/commands/clean.rs`
+**実装ファイル:** `rust/crates/vibe-commands/src/clean.rs`
 
 ## 設定
 
@@ -136,17 +136,17 @@ post_clean = ["echo 'Cleanup complete'"]
 rust/crates/
 ├── vibe-native/
 │   └── src/lib.rs        # trash crate 経由のクロスプラットフォームゴミ箱連携
-└── vibe-core/src/
-    ├── fast_remove.rs    # Trash Strategy 実装
-    │   ├── is_fast_remove_supported()
-    │   ├── trash_name()
-    │   ├── move_to_system_trash()
-    │   ├── move_to_macos_trash_via_osascript()
-    │   ├── spawn_background_delete()
-    │   ├── fast_remove_directory()
-    │   └── cleanup_stale_trash()
-    └── commands/
-        └── clean.rs      # Clean command 実装
+├── vibe-commands/
+│   └── src/clean.rs      # Clean command 実装
+└── vibe-copy/src/
+    └── fast_remove.rs    # Trash Strategy 実装
+        ├── is_fast_remove_supported()
+        ├── trash_name()
+        ├── move_to_system_trash()
+        ├── move_to_macos_trash_via_osascript()
+        ├── spawn_background_delete()
+        ├── fast_remove_directory()
+        └── cleanup_stale_trash()
 ```
 
 **関数の説明:**
@@ -166,7 +166,7 @@ rust/crates/
 clean コマンドはユーザー設定に基づいて適切な strategy を自動選択します：
 
 ```rust
-// rust/crates/vibe-core/src/commands/clean.rs より
+// rust/crates/vibe-commands/src/clean.rs より
 let should_fast = use_fast_remove && is_fast_remove_supported();
 
 if should_fast {

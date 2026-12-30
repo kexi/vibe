@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Inside WSL2, vibe runs as Linux and automatically picks the `native` [copy strategy](/configuration/vibe-toml/#copy-performance-optimization) — no configuration needed. But the WSL2 root filesystem is always **ext4**, which does not support reflink, so every copy there is a full copy.
+Inside WSL2, vibe runs as Linux and automatically picks the `native` [copy strategy](/configuration/vibe-toml/#copy-performance-optimization-) — no configuration needed. But the WSL2 root filesystem is always **ext4**, which does not support reflink, so every copy there is a full copy.
 
 To get real Copy-on-Write in WSL2, mount a separate **btrfs** volume and keep your project (e.g. `node_modules`) on it. Once the project lives on btrfs, the same strategy shares data blocks instead of copying them.
 
@@ -62,4 +62,4 @@ cd /mnt/btrfs && cp --reflink=always -r myproject myproject-copy
 - [MS Learn – Mount a Linux disk in WSL2](https://learn.microsoft.com/en-us/windows/wsl/wsl2-mount-disk)
 - [microsoft/WSL#9339 – non-ext4 root filesystem](https://github.com/microsoft/WSL/issues/9339)
 - [btrfs docs – Reflink](https://btrfs.readthedocs.io/en/latest/Reflink.html)
-- vibe – [Copy Performance Optimization](/configuration/vibe-toml/#copy-performance-optimization)
+- vibe – [Copy Performance Optimization](/configuration/vibe-toml/#copy-performance-optimization-)

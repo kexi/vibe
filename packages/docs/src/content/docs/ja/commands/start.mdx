@@ -17,22 +17,24 @@ vibe start <branch> [options]
 
 ## オプション
 
-| オプション                    | 説明                                      |                           |
-| ----------------------------- | ----------------------------------------- | ------------------------- |
-| `--reuse`                     | 既存ブランチを使用（新規作成しない）      |                           |
-| `--base <ref>`                | 新規ブランチのベース（ブランチ/コミット） |                           |
-| `--track`                     | --base使用時にupstreamを設定              |                           |
-| `--no-hooks`                  | pre-startとpost-startフックをスキップ     | <Badge text="v0.5.0+" />  |
-| `--no-copy`                   | ファイル・ディレクトリのコピーをスキップ  | <Badge text="v0.5.0+" />  |
-| `-n`, `--dry-run`             | 実行せずに操作内容をプレビュー            | <Badge text="v0.8.0+" />  |
-| `-f`, `--force`               | 確認プロンプトをスキップ                  | <Badge text="v2.0.0+" />  |
-| `-V`, `--verbose`             | 詳細な出力を表示                          | <Badge text="v0.8.0+" />  |
-| `-q`, `--quiet`               | 不要な出力を抑制                          | <Badge text="v0.8.0+" />  |
-| `--claude-code-worktree-hook` | Claude Code WorktreeCreateフックモード    | <Badge text="v0.23.0+" /> |
+| オプション                    | 説明                                                 |                           |
+| ----------------------------- | ---------------------------------------------------- | ------------------------- |
+| `--reuse`                     | 既存ブランチを使用（新規作成しない）                 |                           |
+| `--base <ref>`                | 新規ブランチのベース（ブランチ/コミット）            |                           |
+| `--track`                     | --base使用時にupstreamを設定                         |                           |
+| `--no-hooks`                  | pre-startとpost-startフックをスキップ                | <Badge text="v0.5.0+" />  |
+| `--no-copy`                   | ファイル・ディレクトリのコピーをスキップ             | <Badge text="v0.5.0+" />  |
+| `--copy-untracked`            | 無視されていない未追跡ファイルもコピー               | <Badge text="v3.1.0+" />  |
+| `--copy-modified`             | ステージしていない変更がある追跡済みファイルもコピー | <Badge text="v3.1.0+" />  |
+| `-n`, `--dry-run`             | 実行せずに操作内容をプレビュー                       | <Badge text="v0.8.0+" />  |
+| `-f`, `--force`               | 確認プロンプトをスキップ                             | <Badge text="v2.0.0+" />  |
+| `-V`, `--verbose`             | 詳細な出力を表示                                     | <Badge text="v0.8.0+" />  |
+| `-q`, `--quiet`               | 不要な出力を抑制                                     | <Badge text="v0.8.0+" />  |
+| `--claude-code-worktree-hook` | Claude Code WorktreeCreateフックモード               | <Badge text="v0.23.0+" /> |
 
 ※`--base`は新規ブランチ作成時のみ有効です。既存ブランチの場合は無視されます。デフォルトでは`--base`はupstreamを設定しません。upstreamを設定するには`--track`を使用してください。
 
-※`--claude-code-worktree-hook`はClaude CodeのWorktreeCreateフックから内部的に使用されます。設定の詳細は[Claude Code連携](/ja/configuration/hooks/#claude-code-integration)を参照してください。
+※`--claude-code-worktree-hook`はClaude CodeのWorktreeCreateフックから内部的に使用されます。設定の詳細は[Claude Code連携](/ja/configuration/hooks/#claude-code連携)を参照してください。
 
 ## 例
 
@@ -106,8 +108,8 @@ $ vibe start feat/new-feature
 
 `vibe start`実行時：
 
-1. **pre_startフック**が元リポジトリで実行（設定されている場合）
-2. **Worktree作成**: Git Worktreeが作成される
+1. **Worktree作成**: Git Worktreeが作成される
+2. **pre_startフック**が元リポジトリで実行（設定されている場合）
 3. **ファイルコピー**: ファイル/ディレクトリがコピーされる（設定されている場合）
 4. **post_startフック**が新しいWorktreeで実行（設定されている場合）
 5. **ディレクトリ変更**: ターミナルが新しいWorktreeに移動

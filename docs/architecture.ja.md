@@ -2,7 +2,7 @@
 
 # アーキテクチャ概要
 
-> **歴史的な注記:** ここで説明している TypeScript のランタイム抽象化（Deno/Node.js）と `@kexi/vibe-native` N-API モジュールは、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、worktree のロジックは `rust/crates/vibe-core` に、ネイティブの CoW 実装は `rust/crates/vibe-native`（静的リンク）にあります。このドキュメントは設計の歴史として残しています。
+> **歴史的な注記:** ここで説明している TypeScript のランタイム抽象化（Deno/Node.js）と `@kexi/vibe-native` N-API モジュールは、Rust 移植の Phase 6 で削除されました。vibe は現在単一の Rust バイナリであり、worktree のロジックは `rust/crates/vibe-commands` に、ネイティブの CoW 実装は `rust/crates/vibe-native`（静的リンク）にあります。このドキュメントは設計の歴史として残しています。
 
 このドキュメントでは、Vibe CLI ツールのアーキテクチャについて説明します。
 

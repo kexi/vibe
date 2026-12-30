@@ -33,9 +33,9 @@ The Cargo workspace lives at `rust/` (`rust/Cargo.toml`), with twelve crates:
 | `vibe`              | `rust/crates/vibe`              | The binary. clap parsing, dispatch, composition root, process exit, and **the single stdout write**. No business logic.                      |
 | `vibe-commands`     | `rust/crates/vibe-commands`     | All 13 non-upgrade command handlers + `StartCommand`/`UnimplementedStart`. **CLI-free** — no clap, no process exit.                          |
 | `vibe-upgrade`      | `rust/crates/vibe-upgrade`      | `upgrade` command, npm registry metadata (`upgrade_meta`), and `ureq` + `rustls` (`aws-lc-rs`) HTTP client (`http`). `test-util` feature.    |
-| `vibe-git`          | `rust/crates/vibe-git`          | `git` runner/parsers, `worktree_ops`, `worktree_rename`, `worktree_validator`. Depends only on `vibe-core` (zero external dependencies).     |
+| `vibe-git`          | `rust/crates/vibe-git`          | `git` runner/parsers, `worktree_ops`, `worktree_rename`, `worktree_validator`, `worktree_id`. Depends only on `vibe-core` (zero external dependencies).     |
 | `vibe-config`       | `rust/crates/vibe-config`       | `config`, `config_loader`, `settings`, `settings_io`, `repo_info`, `worktree_path`, `mru`.                                                   |
-| `vibe-copy`         | `rust/crates/vibe-copy`         | `copy/` strategies, `glob`, `copy_runner`, `git_copy`, `fast_remove`. Sole consumer of `vibe-native`; `test-util` feature.                   |
+| `vibe-copy`         | `rust/crates/vibe-copy`         | `copy/` strategies, `glob`, `copy_runner`, `git_copy`, `prewarm/`, `fast_remove`. Sole consumer of `vibe-native`; `test-util` feature.                   |
 | `vibe-hooks`        | `rust/crates/vibe-hooks`        | Lifecycle `hooks` runner and untrusted `stdin` JSON parsing. `test-util` feature.                                                            |
 | `vibe-summary`      | `rust/crates/vibe-summary`      | Batch `[summary]` command `runner` and `cache`. `test-util` feature.                                                                         |
 | `vibe-core`         | `rust/crates/vibe-core`         | Foundational L1 primitives: `ansi`, `atomic`, `clock`, `config_path`, `duration`, `error`, `fuzzy`, `hash`, `io`, `outcome`, `output`, `path_validation`, `process`, `progress`, `prompt`, `timestamp`. `test-util` feature. |
@@ -200,7 +200,7 @@ unit-testable and `vibe-core` side-effect-free.
 
 ## 6. Copy / CoW Strategy
 
-**`vibe-copy/src/copy/types.rs`** — `CopyStrategyKind { Clonefile, Clone, Rsync, Robocopy, Standard }`
+**`vibe-copy/src/copy/types.rs`** — `CopyStrategyKind { Clonefile, Native, Clone, Rsync, Robocopy, Standard }`
 and `validate_path` (delegating to `vibe-core/src/path_validation.rs`), which rejects null bytes, newlines, `$(`, and backticks
 (defense-in-depth on top of argv-array process spawning).
 
@@ -208,7 +208,8 @@ and `validate_path` (delegating to `vibe-core/src/path_validation.rs`), which re
 
 **`vibe-copy/src/copy/detector.rs`** — `CapabilityProbe` determines support empirically: it *actually
 clones a temp file* rather than sniffing filesystem types. `cp -c` on macOS,
-`cp --reflink=auto` on Linux.
+`cp --reflink=auto` elsewhere. Not used on macOS and Linux, where the
+native strategy handles directories.
 
 **`vibe-copy/src/copy/strategies.rs`** — `RealCopyExecutor` selects and caches **one** directory
 strategy per process (probing is expensive; a per-item decision would also make
@@ -219,8 +220,9 @@ Selection ladder:
 | Platform | Ladder                                              |
 | -------- | --------------------------------------------------- |
 | Windows  | `Robocopy` → `Standard`                             |
-| macOS    | native `clonefile` → `Clone` → `Rsync` → `Standard` |
-| Linux    | `Clone` → `Rsync` → `Standard`                      |
+| macOS    | `Clonefile` → `Standard`                            |
+| Linux    | `Native` → `Standard`                               |
+| Other    | `Clone` → `Rsync` → `Standard`                      |
 
 Files always use `Standard`; only directories go through the ladder.
 
@@ -229,6 +231,10 @@ Files always use `Standard`; only directories go through the ladder.
 never falls back** — falling back to a follow-the-link copy would reintroduce CWE-59
 (link following). Only *soft* failures (strategy unavailable, tool missing, transient
 error) fall back to `Standard`.
+
+**`vibe-copy/src/prewarm/`** — opt-in `[copy] prewarm`: after `vibe start`, the hidden
+`__prewarm` subcommand clones each `dirs` match into `<common git dir>/vibe-prewarm/`, and the
+next start renames the clone into place if its `Fingerprint` still matches the source.
 
 **`copy_runner.rs`** drives glob-expanded patterns: files copied sequentially (a
 per-file warning on failure), directories dispatched to N scoped worker threads pulling
@@ -240,7 +246,8 @@ from a `Mutex<VecDeque>` queue.
 - macOS: `clonefile(CLONE_NOFOLLOW)` with **immediate** `errno` capture (any
   intervening libc call can clobber it).
 - Linux: `O_NOFOLLOW` open + `fstat` **on the fd** (not the path) + `FICLONE` ioctl.
-- Linux `clone_directory` returns a *soft* `Unsupported` — `FICLONE` is files-only.
+- Linux `clone_directory` (`linux/tree.rs`) recreates the tree on up to 4 threads,
+  reflinking each file where the filesystem can and copying it elsewhere.
 - `move_to_trash` delegates to the cross-platform `trash` crate.
 
 ---

@@ -2,7 +2,7 @@
 
 # 架构概览
 
-> **历史说明：** 本文所述的 TypeScript 运行时抽象层（Deno/Node.js）以及 `@kexi/vibe-native` N-API 模块，已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，worktree 逻辑位于 `rust/crates/vibe-core`，原生 CoW 实现位于 `rust/crates/vibe-native`（静态链接）。本文档作为设计历史保留。
+> **历史说明：** 本文所述的 TypeScript 运行时抽象层（Deno/Node.js）以及 `@kexi/vibe-native` N-API 模块，已在 Rust 移植的 Phase 6 中移除。vibe 现在是单一的 Rust 二进制文件，worktree 逻辑位于 `rust/crates/vibe-commands`，原生 CoW 实现位于 `rust/crates/vibe-native`（静态链接）。本文档作为设计历史保留。
 
 本文档介绍 Vibe CLI 工具的架构。
 

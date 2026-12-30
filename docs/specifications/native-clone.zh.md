@@ -2,7 +2,7 @@
 
 # 原生克隆实现
 
-> **历史性说明：** 此处描述的 TypeScript 运行时分支已在 Rust 移植的 Phase 6 中被删除。vibe 现在是单一的 Rust 二进制文件，原生 CoW 实现位于 `rust/crates/vibe-native`（静态链接进 `rust/crates/vibe-core`）。本文档作为设计历史保留。
+> **历史性说明：** 此处描述的 TypeScript 运行时分支已在 Rust 移植的 Phase 6 中被删除。vibe 现在是单一的 Rust 二进制文件，原生 CoW 实现位于 `rust/crates/vibe-native`（静态链接进 `rust/crates/vibe-copy`）。本文档作为设计历史保留。
 
 这份历史文档说明了 TypeScript 时代的实现为何采用 Rust 来完成原生的 Copy-on-Write（CoW）操作，以及该实现在 Deno 与 Node.js 运行时之间有何差异。
 

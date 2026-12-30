@@ -92,6 +92,26 @@ dirs = [
 - Directory structure is preserved when copying matched files
   :::
 
+### Untracked and Modified Files <Badge text="v3.1.0+" />
+
+Carry work in progress over without listing each file:
+
+```toml
+[copy]
+untracked = true
+modified = true
+```
+
+| Field       | Default | Copies                                                      |
+| ----------- | ------- | ----------------------------------------------------------- |
+| `untracked` | `false` | Untracked files that are not ignored by git                 |
+| `modified`  | `false` | Tracked files with unstaged changes, in their current state |
+
+- `--copy-untracked` and `--copy-modified` turn these on for a single
+  `vibe start` or `vibe scratch`. `--no-copy` turns all copying off
+- Changes that are fully staged are not carried over, and neither are deletions
+- Symlinks are skipped
+
 ### Shared Directories (symlink) <Badge text="v3.1.0+" />
 
 Instead of copying a directory into every worktree, point the worktree at the
@@ -203,13 +223,12 @@ prewarm = true
 
 vibe automatically selects the best copy strategy based on your system:
 
-| Strategy         | When Used                             | Platform |
-| ---------------- | ------------------------------------- | -------- |
-| Clone (CoW)      | Directory copy on APFS                | macOS    |
-| Native           | Directory copy, CoW on Btrfs/XFS      | Linux    |
-| rsync            | Directory copy when clone unavailable | macOS    |
-| robocopy (`/MT`) | Directory copy                        | Windows  |
-| Standard         | File copy, or fallback                | All      |
+| Strategy         | When Used                        | Platform |
+| ---------------- | -------------------------------- | -------- |
+| Clone (CoW)      | Directory copy on APFS           | macOS    |
+| Native           | Directory copy, CoW on Btrfs/XFS | Linux    |
+| robocopy (`/MT`) | Directory copy                   | Windows  |
+| Standard         | File copy, or fallback           | All      |
 
 **How it works:**
 
