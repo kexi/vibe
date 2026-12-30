@@ -1783,6 +1783,21 @@ fn a_prepared_clone_replaces_the_copy_and_is_prepared_again() {
     );
 }
 
+/// Copying the file first would create `node_modules` in the worktree, and the
+/// clone could no longer be moved there.
+#[cfg(unix)]
+#[test]
+fn a_files_pattern_reaching_into_a_directory_does_not_disable_its_clone() {
+    let run = PrewarmedStart::run(
+        true,
+        "[copy]\nfiles = [\"**/*.js\"]\ndirs = [\"node_modules\"]\n",
+        &StartFlags::default(),
+    );
+    assert!(run.has_clone_in_worktree());
+    assert!(run.fk.exec.file_copies.lock().unwrap().is_empty());
+    assert!(run.copied().is_empty());
+}
+
 #[cfg(unix)]
 #[test]
 fn what_a_pre_start_hook_installs_is_not_missing_from_the_worktree() {

@@ -11,7 +11,9 @@
 use crate::copy::strategies::CopyExecutor;
 use crate::copy::symlink::{normalize_relative, without_symlinked, SymlinkedPaths};
 use crate::glob::{expand_copy_patterns, expand_directory_patterns};
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use vibe_core::io::Io;
 use vibe_core::output::{log_dry_run, sanitize_for_display, warn_log};
@@ -121,6 +123,79 @@ fn without_contained_by_siblings(dirs: &[String]) -> Vec<String> {
         })
         .map(|(_, d)| d.clone())
         .collect()
+}
+
+/// Drop the files that copying one of `dirs` is about to bring along anyway.
+///
+/// Copying `node_modules/a.js` on its own creates `node_modules` in the
+/// worktree, and a directory that exists can neither be cloned in one step nor
+/// be replaced by a prepared clone (`copy.prewarm`). One such file therefore
+/// makes the whole directory slow to copy, with nothing to show why.
+///
+/// `dirs` must be what will really be copied ([`resolve_directories`]). Against
+/// the raw patterns, a file could be dropped in favour of a directory that is
+/// itself skipped because it holds a `[copy] symlink` entry.
+///
+/// A file is only dropped when the result is the same without it:
+///
+/// - The directory does not exist in the worktree yet. Into an existing one, the
+///   Linux copy only adds what is missing, so an edited file that git also
+///   checked out (`[copy] modified`) arrives through the file copy or not at all.
+/// - The source is a regular file, not reached through a symlink. The file copy
+///   follows links while the directory copy recreates them, and for a path that
+///   does not exist the file copy's warning is how a typo gets noticed.
+///
+/// Paths are compared exactly, for the reason given at
+/// [`without_contained_by_siblings`]: a missed overlap only costs time.
+pub fn without_carried_by_directories(
+    files: Vec<String>,
+    dirs: &[String],
+    repo_root: &str,
+    worktree_path: &str,
+) -> Vec<String> {
+    let new_dirs: HashSet<PathBuf> = dirs
+        .iter()
+        .filter_map(|dir| normalize_relative(dir))
+        .map(PathBuf::from_iter)
+        .filter(|dir| is_absent(&Path::new(worktree_path).join(dir)))
+        .collect();
+    if new_dirs.is_empty() {
+        return files;
+    }
+    let Ok(canonical_root) = std::fs::canonicalize(repo_root) else {
+        return files;
+    };
+
+    // Matches tend to share their parents, so each parent is resolved once.
+    let mut real_parents: HashMap<PathBuf, bool> = HashMap::new();
+    let mut is_carried = |file: &str| {
+        let Some(relative) = normalize_relative(file).map(PathBuf::from_iter) else {
+            return false;
+        };
+        let Some(parent) = relative.parent() else {
+            return false;
+        };
+        if !parent.ancestors().any(|dir| new_dirs.contains(dir)) {
+            return false;
+        }
+        let has_real_parent =
+            *real_parents
+                .entry(parent.to_path_buf())
+                .or_insert_with_key(|parent| {
+                    let expected = canonical_root.join(parent);
+                    std::fs::canonicalize(&expected).is_ok_and(|real| real == expected)
+                });
+        // The path as written, so that `a.js/` stays the error it is.
+        has_real_parent
+            && std::fs::symlink_metadata(join(repo_root, file)).is_ok_and(|meta| meta.is_file())
+    };
+    files.into_iter().filter(|file| !is_carried(file)).collect()
+}
+
+/// Whether nothing at all is at `path`, not even a dangling symlink. An
+/// unreadable path counts as present.
+fn is_absent(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == ErrorKind::NotFound)
 }
 
 /// Join two path segments with `/` (forward-slash join, like node `path.join`).
@@ -243,14 +318,30 @@ pub fn copy_resolved_files(
     }
 }
 
-/// Copy directories matching `patterns` with a concurrency limit.
-///
-/// Returns the FIRST per-directory error (aggregated like `Promise.all`), or
-/// `Ok(())`. (Unlike `copy_files`, the TS `copyDirectories` lets a per-dir error
-/// reject the batch — here we surface it so the caller can react.)
+/// Expand `[copy] dirs` to the directories that will be copied, each tree once.
 ///
 /// `symlinked` are the `[copy] symlink` entries; see [`copy_files`] for why the
 /// exclusion has to happen after expansion.
+pub fn resolve_directories(
+    io: &impl Io,
+    patterns: &[String],
+    symlinked: &SymlinkedPaths,
+    repo_root: &str,
+) -> Vec<String> {
+    // Contained entries are dropped LAST: `without_symlinked` may remove the
+    // very ancestor that would have covered a nested entry, and dropping the
+    // nested one against an ancestor that is no longer being copied would leave
+    // it uncopied altogether.
+    without_contained_by_siblings(&without_symlinked(
+        symlinked,
+        // `!covers`: a match that `without_symlinked` is about to drop is not
+        // copied, so its other subdirectories have to be looked for.
+        &expand_directory_patterns(io, patterns, repo_root, &|dir| !symlinked.covers(dir)),
+    ))
+}
+
+/// Copy directories matching `patterns`: [`resolve_directories`] followed by
+/// [`copy_resolved_directories`].
 #[allow(clippy::too_many_arguments)]
 pub fn copy_directories<E, T>(
     io: &impl Io,
@@ -267,23 +358,46 @@ where
     E: CopyExecutor + Sync,
     T: ProgressTracker + Sync,
 {
-    // Contained entries are dropped LAST: `without_symlinked` may remove the
-    // very ancestor that would have covered a nested entry, and dropping the
-    // nested one against an ancestor that is no longer being copied would leave
-    // it uncopied altogether.
-    let dirs = without_contained_by_siblings(&without_symlinked(
-        symlinked,
-        // `!covers`: a match that `without_symlinked` is about to drop is not
-        // copied, so its other subdirectories have to be looked for.
-        &expand_directory_patterns(io, patterns, repo_root, &|dir| !symlinked.covers(dir)),
-    ));
+    let dirs = resolve_directories(io, patterns, symlinked, repo_root);
+    copy_resolved_directories(
+        io,
+        executor,
+        tracker,
+        &dirs,
+        repo_root,
+        worktree_path,
+        dry_run,
+        concurrency,
+    )
+}
+
+/// Copy already-resolved directories with a concurrency limit.
+///
+/// Returns the FIRST per-directory error (aggregated like `Promise.all`), or
+/// `Ok(())`. (Unlike `copy_files`, the TS `copyDirectories` lets a per-dir error
+/// reject the batch — here we surface it so the caller can react.)
+#[allow(clippy::too_many_arguments)]
+pub fn copy_resolved_directories<E, T>(
+    io: &impl Io,
+    executor: &E,
+    tracker: &T,
+    dirs: &[String],
+    repo_root: &str,
+    worktree_path: &str,
+    dry_run: bool,
+    concurrency: usize,
+) -> Result<(), String>
+where
+    E: CopyExecutor + Sync,
+    T: ProgressTracker + Sync,
+{
     if dirs.is_empty() {
         return Ok(());
     }
 
     if dry_run {
         log_dry_run(io, "Would copy directories:");
-        for dir in &dirs {
+        for dir in dirs {
             log_dry_run(io, &format!("  - {}", sanitize_for_display(dir)));
         }
         return Ok(());
@@ -1035,5 +1149,116 @@ mod tests {
         assert!(io
             .stderr_text()
             .contains("[dry-run] Would copy directories:"));
+    }
+
+    // --- files that a copied directory brings along ---
+
+    /// Which of `files` are still copied one by one, next to `dirs`.
+    fn kept(fx: &Fixture, files: &[&str], dirs: &[&str]) -> Vec<String> {
+        fx.mkdir("wt");
+        without_carried_by_directories(
+            pats(files),
+            &pats(dirs),
+            fx.join("repo").to_str().unwrap(),
+            fx.join("wt").to_str().unwrap(),
+        )
+    }
+
+    #[test]
+    fn files_inside_a_copied_directory_are_dropped() {
+        let fx = Fixture::new();
+        for file in ["dep/a.js", "dep/lib/b.js", "deps/c.js", "pkg/dep/d.js", "e"] {
+            fx.write(format!("repo/{file}"), "x");
+        }
+        assert_eq!(
+            kept(
+                &fx,
+                &[
+                    "dep/a.js",
+                    "./dep/lib/b.js",
+                    "deps/c.js",
+                    "pkg/dep/d.js",
+                    "e"
+                ],
+                &["./dep/", "pkg/dep"],
+            ),
+            ["deps/c.js", "e"]
+        );
+    }
+
+    /// Copying `a/b` does not bring `a/x` along, nor something named `a`.
+    #[test]
+    fn files_above_a_copied_directory_are_kept() {
+        let fx = Fixture::new();
+        fx.write("repo/a/b/c", "x");
+        fx.write("repo/a/x", "x");
+        assert_eq!(kept(&fx, &["a", "a/x"], &["a/b"]), ["a", "a/x"]);
+    }
+
+    /// The Linux copy keeps what an existing directory already holds, so an
+    /// edited file that git checked out as well has to be copied by itself.
+    #[test]
+    fn files_are_kept_when_the_directory_is_already_in_the_worktree() {
+        let fx = Fixture::new();
+        fx.write("repo/tracked/a", "edited");
+        fx.write("repo/new/b", "x");
+        fx.write("wt/tracked/a", "committed");
+        assert_eq!(
+            kept(&fx, &["tracked/a", "new/b"], &["tracked", "new"]),
+            ["tracked/a"]
+        );
+    }
+
+    /// `dep` is not copied, because that would replace the shared `dep/cache`,
+    /// so nothing but the file copy brings `dep/a.js` along.
+    #[test]
+    fn files_are_kept_when_a_symlink_entry_stops_the_directory_copy() {
+        let fx = Fixture::new();
+        fx.write("repo/dep/a.js", "x");
+        fx.mkdir("repo/dep/cache");
+        let dirs = resolve_directories(
+            &FakeIo::new(),
+            &pats(&["dep"]),
+            &SymlinkedPaths::from_patterns(&pats(&["dep/cache"]), false),
+            fx.join("repo").to_str().unwrap(),
+        );
+        let dirs: Vec<&str> = dirs.iter().map(String::as_str).collect();
+        assert_eq!(kept(&fx, &["dep/a.js"], &dirs), ["dep/a.js"]);
+    }
+
+    /// The warning about a file that is not there is how a typo gets noticed.
+    #[test]
+    fn files_that_do_not_exist_are_kept_for_their_warning() {
+        let fx = Fixture::new();
+        fx.write("repo/dep/a.js", "x");
+        fx.mkdir("repo/dep/lib");
+        let files = ["dep/typo.js", "dep/lib", "dep/missing/a.js"];
+        assert_eq!(kept(&fx, &files, &["dep"]), files);
+    }
+
+    #[test]
+    fn a_differently_spelled_directory_does_not_drop_files() {
+        let fx = Fixture::new();
+        fx.write("repo/dep/a.js", "x");
+        assert_eq!(kept(&fx, &["Dep/a.js"], &["dep"]), ["Dep/a.js"]);
+    }
+
+    /// The file copy follows a link, the directory copy recreates it.
+    #[cfg(unix)]
+    #[test]
+    fn files_reached_through_a_symlink_are_kept() {
+        use std::os::unix::fs::symlink;
+        let fx = Fixture::new();
+        fx.write("repo/dep/real/a.js", "x");
+        symlink("real/a.js", fx.join("repo/dep/link.js")).unwrap();
+        symlink("real", fx.join("repo/dep/linked")).unwrap();
+        assert_eq!(
+            kept(
+                &fx,
+                &["dep/link.js", "dep/linked/a.js", "dep/real/a.js"],
+                &["dep"],
+            ),
+            ["dep/link.js", "dep/linked/a.js"]
+        );
     }
 }

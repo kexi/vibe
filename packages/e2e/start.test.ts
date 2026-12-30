@@ -555,6 +555,48 @@ files = [".env.local"]
     }
   });
 
+  test("[copy] files and dirs that overlap copy every file in its current state", async () => {
+    const { repoPath, homePath, cleanup: repoCleanup } = await setupTestGitRepo();
+    cleanup = repoCleanup;
+    const vibePath = getVibePath();
+
+    // git checks `fixtures` out into the worktree, but not `deps`.
+    mkdirSync(join(repoPath, "fixtures"));
+    writeFileSync(join(repoPath, "fixtures/data.json"), "committed\n");
+    writeFileSync(join(repoPath, ".gitignore"), "deps/\nfixtures/local.json\n");
+    execFileSync("git", ["add", "fixtures", ".gitignore"], { cwd: repoPath, stdio: "pipe" });
+    execFileSync("git", ["commit", "-m", "Add fixtures"], { cwd: repoPath, stdio: "pipe" });
+    writeFileSync(join(repoPath, "fixtures/data.json"), "work in progress\n");
+    writeFileSync(join(repoPath, "fixtures/local.json"), "local\n");
+    mkdirSync(join(repoPath, "deps/lib"), { recursive: true });
+    writeFileSync(join(repoPath, "deps/lib/package.json"), "package\n");
+    writeFileSync(join(repoPath, "deps/lib/index.js"), "code\n");
+
+    await commitAndTrustConfig(
+      repoPath,
+      homePath,
+      vibePath,
+      '[copy]\nfiles = ["deps/**/*.json"]\ndirs = ["deps", "fixtures"]\nmodified = true\n',
+    );
+
+    const runner = new VibeCommandRunner(vibePath, repoPath, homePath);
+    try {
+      await runner.spawn(["start", "feat/copy-overlap"]);
+      await runner.waitForExit();
+      const output = runner.getOutput();
+      assertExitCode(runner.getExitCode(), 0, output);
+
+      const worktreePath = worktreePathFor(repoPath, "feat/copy-overlap");
+      const read = (path: string) => readFileSync(join(worktreePath, path), "utf-8");
+      expect(read("fixtures/data.json")).toBe("work in progress\n");
+      expect(read("fixtures/local.json")).toBe("local\n");
+      expect(read("deps/lib/package.json")).toBe("package\n");
+      expect(read("deps/lib/index.js")).toBe("code\n");
+    } finally {
+      runner.dispose();
+    }
+  });
+
   test("--copy-untracked enables the source without any config", async () => {
     const { repoPath, homePath, cleanup: repoCleanup } = await setupTestGitRepo();
     cleanup = repoCleanup;
