@@ -68,7 +68,7 @@ vibe start feat/new-feature
 
 ## Removing worktrees
 
-`vibe clean` does not make you wait for thousands of files to be deleted either. It moves the worktree out of the way and deletes it in the background. See [Fast Remove](/configuration/settings/#fast-remove-clean-performance).
+`vibe clean` does not make you wait for thousands of files to be deleted either. It moves the worktree to the system trash, where you can still recover it. If there is no trash, it moves the worktree to a temporary directory and deletes it in the background. See [clean](/commands/clean/).
 
 ## Related
 
