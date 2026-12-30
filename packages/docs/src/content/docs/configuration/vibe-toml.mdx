@@ -214,6 +214,9 @@ prewarm = true
 **Requirements and cost:**
 
 - macOS and Linux only
+- Everyone who uses the repository needs vibe v4.3.0 or later. Older versions stop
+  with a configuration error when `.vibe.toml` contains `prewarm`. To enable it
+  only for yourself, set it in `.vibe.local.toml`
 - Worktrees must be on the same filesystem as the repository's `.git` directory.
   Otherwise directories are copied as usual
 - On APFS, Btrfs and XFS a prepared clone shares its data with the original and
