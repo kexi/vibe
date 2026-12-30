@@ -1,0 +1,534 @@
+---
+// Interactive picture of what Copy-on-Write shares between two worktrees.
+// The labels are passed to the script as JSON, so all locales share one script.
+const labels = {
+  en: {
+    cow: "Copy-on-Write",
+    full: "Full copy",
+    start: "Run vibe start",
+    edit: "Edit a.js in the new worktree",
+    reset: "Start over",
+    original: "Original",
+    disk: "Data on disk",
+    created: "New worktree",
+    written: "Data blocks written",
+    legendOriginal: "Used by the original",
+    legendShared: "Shared by both",
+    legendCreated: "Used by the new worktree",
+    aria: "Diagram of the files in two worktrees and the data blocks on disk that they use.",
+    idle: "The original worktree has four files. Their data is stored in 12 blocks.",
+    cowStarted:
+      "The new worktree has its own four files, but they point to the same blocks. No file data was copied.",
+    fullStarted:
+      "Every block was read and written again. The new worktree looks the same, but took longer and uses twice the space.",
+    cowEdited:
+      "Only the changed block is written to a new place. The original a.js still has its old data.",
+    fullEdited:
+      "The change goes into the new worktree's own copy. The original a.js is not affected.",
+  },
+  ja: {
+    cow: "Copy-on-Write",
+    full: "通常のコピー",
+    start: "vibe startを実行",
+    edit: "新しいworktreeのa.jsを編集",
+    reset: "最初に戻す",
+    original: "元のworktree",
+    disk: "ディスク上のデータ",
+    created: "新しいworktree",
+    written: "書き込んだデータブロック",
+    legendOriginal: "元のworktreeが使用",
+    legendShared: "両方で共有",
+    legendCreated: "新しいworktreeが使用",
+    aria: "2つのworktreeにあるファイルと、それぞれが使うディスク上のデータブロックの図。",
+    idle: "元のworktreeには4つのファイルがあり、データは12個のブロックに入っています。",
+    cowStarted:
+      "新しいworktreeにも4つのファイルができましたが、指しているのは同じブロックです。ファイルのデータはコピーしていません。",
+    fullStarted:
+      "すべてのブロックを読み取り、もう一度書き込みました。見た目は同じですが、時間がかかり、容量も2倍使います。",
+    cowEdited:
+      "変更したブロックだけを別の場所に書き込みます。元のa.jsの中身は変わりません。",
+    fullEdited:
+      "変更は新しいworktree専用のコピーに入ります。元のa.jsの中身は変わりません。",
+  },
+  "zh-CN": {
+    cow: "Copy-on-Write",
+    full: "普通复制",
+    start: "运行 vibe start",
+    edit: "编辑新 worktree 中的 a.js",
+    reset: "重新开始",
+    original: "原 worktree",
+    disk: "磁盘上的数据",
+    created: "新 worktree",
+    written: "写入的数据块",
+    legendOriginal: "原 worktree 使用",
+    legendShared: "双方共享",
+    legendCreated: "新 worktree 使用",
+    aria: "两个 worktree 中的文件，以及它们所使用的磁盘数据块的示意图。",
+    idle: "原 worktree 有四个文件，数据存放在 12 个块中。",
+    cowStarted:
+      "新 worktree 也有了自己的四个文件，但它们指向相同的数据块，没有复制任何文件数据。",
+    fullStarted:
+      "所有数据块都被读取并重新写入了一遍。结果看起来一样，但耗时更长，并占用两倍空间。",
+    cowEdited: "只有被修改的块会写到新的位置。原来的 a.js 内容不变。",
+    fullEdited: "修改写入新 worktree 自己的副本。原来的 a.js 内容不变。",
+  },
+};
+const lang = (Astro.locals.starlightRoute.lang ?? "en") as keyof typeof labels;
+const t = labels[lang] ?? labels.en;
+---
+
+<cow-diagram class="not-content" data-labels={JSON.stringify(t)}>
+  <div class="bar">
+    <div class="modes">
+      <button type="button" data-mode="cow" aria-pressed="true">
+        {t.cow}
+      </button>
+      <button type="button" data-mode="full" aria-pressed="false">
+        {t.full}
+      </button>
+    </div>
+    <button type="button" class="step">
+      {t.start}
+    </button>
+  </div>
+  <svg role="img" aria-label={t.aria}></svg>
+  <ul class="legend">
+    <li>
+      <i class="o"></i>
+      {t.legendOriginal}
+    </li>
+    <li>
+      <i class="s"></i>
+      {t.legendShared}
+    </li>
+    <li>
+      <i class="n"></i>
+      {t.legendCreated}
+    </li>
+  </ul>
+  <p class="count">
+    {t.written}: <strong>0</strong>
+  </p>
+  <p class="say" aria-live="polite">
+    {t.idle}
+  </p>
+</cow-diagram>
+
+<script>
+  import { easeCubicInOut } from "d3-ease";
+  import { select } from "d3-selection";
+  import { linkHorizontal } from "d3-shape";
+  // Adds .transition() to selections.
+  import "d3-transition";
+
+  type Mode = "cow" | "full";
+  type Owner = "o" | "s" | "n" | null;
+  type Block = { file: number; col: number; fresh: boolean; owner: Owner };
+  type Link = {
+    key: string;
+    file: number;
+    side: "o" | "n";
+    fresh: boolean;
+    col?: number;
+  };
+
+  const FILES = ["a.js", "b.js", "c.js", "d.js"];
+  const PER_FILE = 3;
+  const TOTAL = FILES.length * PER_FILE;
+  // The block that the "edit" step changes: the middle one of a.js.
+  const EDITED = { file: 0, col: 1 };
+
+  class CowDiagram extends HTMLElement {
+    #labels: Record<string, string> = {};
+    #mode: Mode = "cow";
+    #step = 0;
+    #touched = false;
+    #width = 0;
+
+    connectedCallback() {
+      this.#labels = JSON.parse(this.dataset.labels ?? "{}");
+      this.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
+        (button) => {
+          button.addEventListener("click", () => {
+            this.#touched = true;
+            this.#mode = button.dataset.mode as Mode;
+            this.#step = 0;
+            this.#draw(false);
+            // Go straight to the result, so that the two modes are easy to compare.
+            this.#go(1);
+          });
+        }
+      );
+      this.querySelector(".step")?.addEventListener("click", () => {
+        this.#touched = true;
+        this.#go((this.#step + 1) % 3);
+      });
+
+      new ResizeObserver(() => {
+        const width = this.querySelector("svg")?.clientWidth ?? 0;
+        if (width === 0 || width === this.#width) return;
+        this.#width = width;
+        this.#draw(false);
+      }).observe(this);
+
+      // Play the first step once, when the reader gets here.
+      const seen = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          seen.disconnect();
+          setTimeout(() => !this.#touched && this.#go(1), 900);
+        },
+        { threshold: 0.6 }
+      );
+      seen.observe(this);
+    }
+
+    #go(step: number) {
+      this.#step = step;
+      this.#draw(true);
+    }
+
+    #blocks(): Block[] {
+      const started = this.#step > 0;
+      const edited = this.#step > 1;
+      return FILES.flatMap((_, file) =>
+        [...Array(PER_FILE).keys()].flatMap((col) => {
+          const changed = edited && file === EDITED.file && col === EDITED.col;
+          const shared = this.#mode === "cow" && started && !changed;
+          const copied = this.#mode === "full" && started;
+          return [
+            { file, col, fresh: false, owner: shared ? "s" : "o" },
+            { file, col, fresh: true, owner: copied || changed ? "n" : null },
+          ] satisfies Block[];
+        })
+      );
+    }
+
+    #links(): Link[] {
+      const links: Link[] = FILES.map((_, file) => ({
+        key: `o${file}`,
+        file,
+        side: "o",
+        fresh: false,
+      }));
+      if (this.#step === 0) return links;
+      FILES.forEach((_, file) =>
+        links.push({
+          key: `n${file}`,
+          file,
+          side: "n",
+          fresh: this.#mode === "full",
+        })
+      );
+      const splits = this.#mode === "cow" && this.#step === 2;
+      if (splits)
+        links.push({ key: "edit", ...EDITED, side: "n", fresh: true });
+      return links;
+    }
+
+    #draw(animate: boolean) {
+      const t = this.#labels;
+      const W = this.#width;
+      if (W === 0) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const ms = animate && !still ? 500 : 0;
+
+      const wide = W >= 560;
+      const size = wide ? 26 : 19;
+      const gap = wide ? 5 : 3;
+      const fileW = wide ? 132 : 64;
+      const rowH = size * 2 + gap + 16;
+      const top = 40;
+      const groupW = PER_FILE * size + (PER_FILE - 1) * gap;
+      const left = (W - groupW) / 2;
+      const height = top + FILES.length * rowH;
+
+      const rowMid = (file: number) => top + file * rowH + (rowH - 16) / 2;
+      const blockX = (col: number) => left + col * (size + gap);
+      const blockY = (file: number, fresh: boolean) =>
+        top + file * rowH + (fresh ? size + gap : 0);
+
+      const svg = select(this)
+        .select<SVGSVGElement>("svg")
+        .attr("height", height);
+      const started = this.#step > 0;
+
+      const heads = [
+        { text: t.original, x: 1, anchor: "start" },
+        { text: t.disk, x: W / 2, anchor: "middle" },
+        { text: t.created, x: W - 1, anchor: "end" },
+      ];
+      svg
+        .selectAll("text.head")
+        .data(heads)
+        .join("text")
+        .attr("class", "head")
+        .attr("x", (d) => d.x)
+        .attr("y", 16)
+        .attr("text-anchor", (d) => d.anchor)
+        .text((d) => d.text ?? "");
+
+      const curve = linkHorizontal<unknown, [number, number]>();
+      const path = (d: Link) => {
+        const y = blockY(d.file, d.fresh) + size / 2;
+        const isOriginal = d.side === "o";
+        const from: [number, number] = [
+          isOriginal ? fileW : W - fileW,
+          rowMid(d.file),
+        ];
+        // An edited block sits inside its row, so its line ends at that block.
+        const right = blockX(d.col ?? PER_FILE - 1) + size + 3;
+        return curve({
+          source: from,
+          target: [isOriginal ? left - 3 : right, y],
+        });
+      };
+      svg
+        .selectAll<SVGPathElement, Link>("path.link")
+        .data(this.#links(), (d) => d.key)
+        .join(
+          (enter) => enter.append("path").attr("d", path).style("opacity", 0),
+          (update) => update,
+          (exit) => exit.remove()
+        )
+        .attr("class", (d) => `link ${d.side}`)
+        .transition()
+        .duration(ms)
+        .style("opacity", 1)
+        .attr("d", path);
+
+      const files = [
+        ...FILES.map((name, file) => ({ name, file, side: "o" })),
+        ...FILES.map((name, file) => ({ name, file, side: "n" })),
+      ];
+      const isEdited = (d: { file: number; side: string }) =>
+        this.#step === 2 && d.side === "n" && d.file === EDITED.file;
+      const file = svg
+        .selectAll<SVGGElement, (typeof files)[number]>("g.file")
+        .data(files)
+        .join((enter) => {
+          const g = enter.append("g");
+          g.append("rect").attr("rx", 4);
+          g.append("text").attr("dy", "0.35em").attr("text-anchor", "middle");
+          return g;
+        })
+        .attr("class", (d) => `file ${d.side}${isEdited(d) ? " edited" : ""}`)
+        .attr(
+          "transform",
+          (d) =>
+            `translate(${d.side === "o" ? 1 : W - fileW},${rowMid(d.file) - 17})`
+        );
+      file
+        .select("rect")
+        .attr("width", fileW - 1)
+        .attr("height", 34);
+      file
+        .select("text")
+        .attr("x", fileW / 2)
+        .attr("y", 17)
+        .text((d) => d.name);
+      file
+        .transition()
+        .duration(ms)
+        .style("opacity", (d) => (d.side === "o" || started ? 1 : 0));
+
+      const block = svg
+        .selectAll<SVGGElement, Block>("g.block")
+        .data(this.#blocks())
+        .join((enter) => {
+          const g = enter.append("g");
+          g.append("rect").attr("class", "slot").attr("rx", 3);
+          g.append("rect").attr("class", "fill").attr("rx", 3);
+          g.append("path").attr("class", "half");
+          return g;
+        })
+        .attr("class", (d) => `block ${d.owner ?? "empty"}`)
+        .attr(
+          "transform",
+          (d) => `translate(${blockX(d.col)},${blockY(d.file, d.fresh)})`
+        );
+      block.selectAll("rect").attr("width", size).attr("height", size);
+      block.select(".half").attr("d", `M${size},0V${size}H0Z`);
+      // A full copy fills the blocks one after another; sharing happens at once.
+      const delay = (d: Block) =>
+        this.#mode === "full" && this.#step === 1 && d.fresh
+          ? ((d.file * PER_FILE + d.col) * ms) / 3
+          : 0;
+      block
+        .select<SVGRectElement>(".fill")
+        .transition()
+        .delay(delay)
+        .duration(ms)
+        .ease(easeCubicInOut)
+        .style("opacity", (d) => (d.owner ? 1 : 0));
+      block
+        .select<SVGPathElement>(".half")
+        .transition()
+        .duration(ms)
+        .style("opacity", (d) => (d.owner === "s" ? 1 : 0));
+
+      // An edit rewrites one block. In a full copy it lands in a block that is
+      // already there, so it still counts as one more write.
+      const copied = this.#mode === "full" && started ? TOTAL : 0;
+      const written = copied + (this.#step === 2 ? 1 : 0);
+      const say = started
+        ? t[`${this.#mode}${this.#step === 1 ? "Started" : "Edited"}`]
+        : t.idle;
+      select(this).select(".count strong").text(written);
+      select(this)
+        .select(".say")
+        .text(say ?? "");
+      select(this)
+        .select(".step")
+        .text([t.start, t.edit, t.reset][this.#step] ?? "");
+      this.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
+        (button) =>
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.mode === this.#mode)
+          )
+      );
+    }
+  }
+
+  customElements.define("cow-diagram", CowDiagram);
+</script>
+
+<style is:global>
+  cow-diagram {
+    --cow-original: #3b73d9;
+    --cow-created: #d9730d;
+    display: block;
+    margin-block: 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    color: var(--sl-color-white);
+  }
+  cow-diagram .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+  cow-diagram .modes {
+    display: flex;
+  }
+  cow-diagram button {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--sl-color-gray-4);
+    background: transparent;
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  cow-diagram .modes button:first-child {
+    border-radius: 0.375rem 0 0 0.375rem;
+  }
+  cow-diagram .modes button:last-child {
+    margin-inline-start: -1px;
+    border-radius: 0 0.375rem 0.375rem 0;
+  }
+  cow-diagram .modes button[aria-pressed="true"] {
+    background: var(--sl-color-gray-5);
+    font-weight: 600;
+  }
+  cow-diagram .step {
+    border-color: var(--sl-color-text-accent);
+    border-radius: 0.375rem;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-text-invert);
+    font-weight: 600;
+  }
+  cow-diagram svg {
+    display: block;
+    width: 100%;
+  }
+  cow-diagram svg text {
+    fill: var(--sl-color-white);
+    font-size: 14px;
+  }
+  cow-diagram svg .head {
+    font-weight: 600;
+  }
+  cow-diagram svg .file text {
+    font-family: var(--__sl-font-mono);
+  }
+  cow-diagram .file rect {
+    fill: var(--sl-color-bg);
+    stroke-width: 1.5;
+  }
+  cow-diagram .o rect,
+  cow-diagram .link.o {
+    stroke: var(--cow-original);
+  }
+  cow-diagram .n rect,
+  cow-diagram .link.n {
+    stroke: var(--cow-created);
+  }
+  cow-diagram .file.edited rect {
+    stroke-width: 3;
+  }
+  cow-diagram .link {
+    fill: none;
+    stroke-width: 1.5;
+  }
+  cow-diagram .block rect {
+    stroke: none;
+  }
+  cow-diagram .block .slot {
+    fill: none;
+    stroke: var(--sl-color-gray-4);
+    stroke-dasharray: 3 3;
+  }
+  cow-diagram .block:not(.empty) .slot {
+    stroke: none;
+  }
+  cow-diagram .block .fill {
+    fill: var(--cow-original);
+  }
+  cow-diagram .block.n .fill,
+  cow-diagram .block .half {
+    fill: var(--cow-created);
+  }
+  cow-diagram .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--sl-text-sm);
+  }
+  cow-diagram .legend li {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  cow-diagram .legend i {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 2px;
+    background: var(--cow-original);
+  }
+  cow-diagram .legend .n {
+    background: var(--cow-created);
+  }
+  cow-diagram .legend .s {
+    background: linear-gradient(
+      135deg,
+      var(--cow-original) 50%,
+      var(--cow-created) 50%
+    );
+  }
+  cow-diagram p {
+    margin: 0.75rem 0 0;
+  }
+  cow-diagram .say {
+    min-height: 3.5em;
+    margin-top: 0.25rem;
+  }
+</style>

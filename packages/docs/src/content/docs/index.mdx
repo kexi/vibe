@@ -3,7 +3,7 @@ title: Welcome to vibe
 description: A CLI tool for easy Git Worktree management
 template: splash
 hero:
-  tagline: Manage Git Worktrees with ease. Create, switch, and clean up worktrees effortlessly.
+  tagline: Manage Git Worktrees with ease. Copy node_modules into new worktrees quickly with Copy-on-Write.
   actions:
     - text: Get Started
       link: /getting-started/
@@ -15,6 +15,7 @@ hero:
 ---
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
+import CowDiagram from "../../components/CowDiagram.astro";
 
 ## Demo
 
@@ -33,6 +34,11 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
     Just two main commands: `vibe start` to create a worktree, `vibe clean` to
     remove it.
   </Card>
+  <Card title="Fast with Copy-on-Write" icon="rocket">
+    Copies `node_modules` without copying its data on APFS, Btrfs, and XFS. With
+    17,789 files, the whole `vibe start` takes 0.41 s, compared with 2.71 s for
+    a full copy (measured on an M2 Max Mac). [How it works](/speed/)
+  </Card>
   <Card title="Idempotent Operations" icon="approve-check">
     Run `vibe start` multiple times safely - it handles existing worktrees
     gracefully.
@@ -46,6 +52,14 @@ import { Card, CardGrid } from "@astrojs/starlight/components";
     files.
   </Card>
 </CardGrid>
+
+## Why it is fast
+
+A new worktree needs its own `node_modules`. With Copy-on-Write, it shares the data with the original until one of the two changes.
+
+<CowDiagram />
+
+[Measurements and supported filesystems](/speed/)
 
 ## Quick Start
 

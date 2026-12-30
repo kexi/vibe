@@ -61,6 +61,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
               label: "Getting Started",
               translations: { ja: "クイックスタート", zh: "快速开始" },
             },
+            {
+              slug: "speed",
+              label: "Speed and Copy-on-Write",
+              translations: {
+                ja: "速さとCopy-on-Write",
+                zh: "速度与 Copy-on-Write",
+              },
+            },
           ],
         },
         {

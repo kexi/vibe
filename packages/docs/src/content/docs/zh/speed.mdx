@@ -1,0 +1,76 @@
+---
+title: 速度与 Copy-on-Write
+description: vibe 如何在不复制数据的情况下，把 node_modules 复制到新的 worktree
+---
+
+import CowDiagram from "../../../components/CowDiagram.astro";
+import TimeChart from "../../../components/TimeChart.astro";
+
+`git worktree add` 只会检出由 Git 管理的文件。`node_modules`、构建缓存等内容不会出现在新的 worktree 中，你需要重新安装或构建。
+
+vibe 会自动为你复制这些目录。在支持 **Copy-on-Write（CoW，写时复制）** 的文件系统上，复制时无需复制文件中的数据。
+
+## Copy-on-Write 的工作原理
+
+通过 Copy-on-Write 创建的副本，一开始与原文件共享数据。只有当其中一方被修改时，才会写入新数据，而且只写入被修改的部分。你可以把它与普通复制对比一下：
+
+<CowDiagram />
+
+- **速度快：** 既不读取也不写入文件内容。
+- **节省磁盘空间：** 第二份 `node_modules` 占用的空间，仅略多于文件列表等元数据。
+- **安全：** 两个 worktree 相互独立。在其中一个里修改或删除文件，不会影响另一个。这与符号链接不同：使用符号链接时，两个 worktree 共用同一个目录。
+
+## `vibe start` 需要多长时间
+
+以下是 `node_modules` 包含 17,789 个文件（360MB）时，整个命令的耗时：
+
+<TimeChart
+  label="整个 vibe start 命令的耗时"
+  rows={[
+    { name: "普通复制", seconds: 2.71 },
+    { name: "Copy-on-Write", seconds: 0.41, highlight: true },
+  ]}
+/>
+
+在使用 APFS 的 M2 Max Mac 上测量，取 3 次的平均值。数据来自让嵌套目录也能使用 Copy-on-Write 的[拉取请求](https://github.com/kexi/vibe/pull/644)：在此之前，vibe 在这种情况下执行的是普通复制。
+
+实际耗时取决于文件数量。Copy-on-Write 虽然不复制数据，但仍需逐个创建文件，因此文件越多，耗时越长。Git 检出受管理文件的时间以及钩子的运行时间不会改变。
+
+## 支持的文件系统
+
+| 文件系统   | 平台    | 目录的复制方式                         |
+| ---------- | ------- | -------------------------------------- |
+| APFS       | macOS   | Copy-on-Write                          |
+| Btrfs      | Linux   | Copy-on-Write                          |
+| XFS        | Linux   | Copy-on-Write（需启用 XFS 的 reflink） |
+| ext4       | Linux   | 普通复制                               |
+| NTFS、ReFS | Windows | 通过 `robocopy /MT` 普通复制           |
+
+无需任何配置：vibe 会选择最合适的方式，在无法使用 Copy-on-Write 时自动改用普通复制。要使用 Copy-on-Write，新的 worktree 必须与原 worktree 位于同一文件系统。
+
+WSL2 默认的文件系统是 ext4。要在 WSL2 中使用 Copy-on-Write，请参阅 [WSL2 + btrfs](/zh/recipes/wsl2-btrfs/)。
+
+## 试一试
+
+在 `.vibe.toml` 中列出要复制的目录：
+
+```toml
+[copy]
+dirs = ["node_modules"]
+```
+
+然后信任该文件并创建 worktree：
+
+```bash
+vibe trust
+vibe start feat/new-feature
+```
+
+## 删除 worktree
+
+使用 `vibe clean` 时，也无需等待成千上万个文件删除完毕。它会先把 worktree 移走，再在后台删除。详见[快速删除](/zh/configuration/settings/#快速删除clean-性能)。
+
+## 相关内容
+
+- [复制性能优化](/zh/configuration/vibe-toml/#复制性能优化-) - 各系统使用的复制方式
+- [`.vibe.toml`](/zh/configuration/vibe-toml/) - 复制文件和目录的所有选项
