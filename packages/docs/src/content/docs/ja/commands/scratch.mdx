@@ -15,18 +15,20 @@ vibe scratch [options]
 
 ## Options
 
-`vibe scratch` は `--claude-code-worktree-hook` を除き、[`vibe start`](/ja/commands/start/) と同じオプションを受け付けます。
+`vibe scratch` は `--force` と `--claude-code-worktree-hook` を除き、[`vibe start`](/ja/commands/start/) と同じオプションを受け付けます。
 
-| Option            | 説明                                               |
-| ----------------- | -------------------------------------------------- |
-| `--reuse`         | 既存ブランチを使用する（scratch では用途は限定的） |
-| `--base <ref>`    | 新規ブランチのベースとなるブランチ／コミット       |
-| `--track`         | `--base` 使用時に upstream tracking を設定する     |
-| `--no-hooks`      | pre-start / post-start フックをスキップする        |
-| `--no-copy`       | ファイル／ディレクトリのコピーをスキップする       |
-| `-n`, `--dry-run` | 実行せずに操作を確認する                           |
-| `-V`, `--verbose` | 詳細出力を表示する                                 |
-| `-q`, `--quiet`   | 必須でない出力を抑制する                           |
+| Option             | 説明                                                     |
+| ------------------ | -------------------------------------------------------- |
+| `--reuse`          | 既存ブランチを使用する（scratch では用途は限定的）       |
+| `--base <ref>`     | 新規ブランチのベースとなるブランチ／コミット             |
+| `--track`          | `--base` 使用時に upstream tracking を設定する           |
+| `--no-hooks`       | pre-start / post-start フックをスキップする              |
+| `--no-copy`        | ファイル／ディレクトリのコピーをスキップする             |
+| `--copy-untracked` | 無視されていない未追跡ファイルもコピーする               |
+| `--copy-modified`  | ステージしていない変更がある追跡済みファイルもコピーする |
+| `-n`, `--dry-run`  | 実行せずに操作を確認する                                 |
+| `-V`, `--verbose`  | 詳細出力を表示する                                       |
+| `-q`, `--quiet`    | 必須でない出力を抑制する                                 |
 
 ## Examples
 
@@ -63,8 +65,8 @@ Promote with: vibe rename <new-name>
 
 ブランチ名が決まった後の処理は `vibe start` と完全に同じです:
 
-1. origin リポジトリで **pre-start フック** 実行
-2. **Worktree 作成**
+1. **Worktree 作成**
+2. origin リポジトリで **pre-start フック** 実行
 3. **ファイルコピー**
 4. 新 worktree で **post-start フック** 実行
 5. 新 worktree への **ディレクトリ変更**

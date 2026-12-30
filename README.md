@@ -15,6 +15,7 @@ A super fast CLI tool for easy Git Worktree management.
 | `vibe start <branch> [options]`    | Create a worktree with a new or existing branch (idempotent)                      |
 | `vibe scratch [options]`           | Create a worktree with an auto-generated `scratch/<timestamp>` branch             |
 | `vibe jump <branch> [options]`     | Jump to an existing worktree by branch name (supports partial and fuzzy matching) |
+| `vibe list [options]`              | List worktrees with base branch, age and status (`--json` for scripts)            |
 | `vibe rename <new-name> [options]` | Rename the current worktree's branch and directory                                |
 | `vibe clean [options]`             | Delete current worktree and return to main (prompts if uncommitted changes exist) |
 | `vibe home`                        | Return to main worktree without removing current                                  |
@@ -114,14 +115,16 @@ This approach allows `vibe clean` to complete instantly regardless of worktree s
 
 #### Start Options
 
-| Option            | Description                                        |
-| ----------------- | -------------------------------------------------- |
-| `--base <ref>`    | Base branch/commit for new branch                  |
-| `--track`         | Set upstream tracking when using `--base`          |
-| `--no-hooks`      | Skip pre-start and post-start hooks                |
-| `--no-copy`       | Skip copying files and directories                 |
-| `-n`, `--dry-run` | Show what would be executed without making changes |
-| `-f`, `--force`   | Skip prompts: navigate to existing branch worktree or overwrite conflicting worktree |
+| Option             | Description                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `--base <ref>`     | Base branch/commit for new branch                                                    |
+| `--track`          | Set upstream tracking when using `--base`                                            |
+| `--no-hooks`       | Skip pre-start and post-start hooks                                                  |
+| `--no-copy`        | Skip copying files and directories                                                   |
+| `--copy-untracked` | Also copy untracked files that are not ignored                                       |
+| `--copy-modified`  | Also copy tracked files with unstaged changes                                        |
+| `-n`, `--dry-run`  | Show what would be executed without making changes                                   |
+| `-f`, `--force`    | Skip prompts: navigate to existing branch worktree or overwrite conflicting worktree |
 
 #### Clean Options
 
@@ -412,20 +415,19 @@ dirs = [
 
 Vibe automatically selects the best copy strategy based on your system:
 
-| Strategy    | When Used                             | Platform |
-| ----------- | ------------------------------------- | -------- |
-| Clone (CoW) | Native clonefile() on APFS            | macOS    |
-| Native      | Directory copy, CoW on Btrfs/XFS      | Linux    |
-| rsync       | Directory copy when clone unavailable | macOS    |
-| Standard    | File copy, or fallback                | All      |
+| Strategy    | When Used                        | Platform |
+| ----------- | -------------------------------- | -------- |
+| Clone (CoW) | Native clonefile() on APFS       | macOS    |
+| Native      | Directory copy, CoW on Btrfs/XFS | Linux    |
+| Standard    | File copy, or fallback           | All      |
 
 **How it works:**
 
 - **File copy**: Always uses native `copyFile()` for best single-file performance
 - **Directory copy**: Automatically uses the fastest available method:
-  - On macOS with APFS: Uses the native `clonefile()` syscall (built into the binary) for instant CoW cloning. Falls back to `cp -cR` if unavailable
+  - On macOS with APFS: Uses the native `clonefile()` syscall (built into the binary) for instant CoW cloning
   - On Linux: Copies on several threads, sharing data blocks (CoW) on Btrfs/XFS
-  - Falls back to rsync or standard copy if CoW is unavailable
+  - Falls back to a standard copy if that method fails, for example on a macOS volume that is not APFS
 
 **Benefits:**
 
@@ -433,7 +435,17 @@ Vibe automatically selects the best copy strategy based on your system:
 - No configuration needed - the best strategy is auto-detected
 - Automatic fallback ensures copying always works
 
-For detailed information about copy strategies and implementation, see [Copy Strategies](docs/specifications/copy-strategies.md).
+#### Prewarm
+
+With `prewarm = true`, vibe clones the `dirs` in the background after each `vibe start`, so the next one only has to move the finished clone into place (macOS and Linux):
+
+```toml
+[copy]
+dirs = ["node_modules"]
+prewarm = true
+```
+
+For requirements, disk usage and all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/#prewarm).
 
 ### Worktree Path Configuration
 
@@ -594,8 +606,8 @@ post_start_append = ["npm run dev"]
 
 | Hook         | When                                          | Environment Variables Available          |
 | ------------ | --------------------------------------------- | ---------------------------------------- |
-| `pre_start`  | Before worktree creation                      | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
-| `post_start` | After worktree creation                       | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `pre_start`  | After worktree creation, before copying       | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `post_start` | After copying                                 | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `pre_clean`  | Before worktree removal (in current worktree) | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `post_clean` | After worktree removal (in main repository)   | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 
@@ -623,12 +635,12 @@ Example progress display:
 
 Markers:
 
-| Marker | Meaning                                                     |
-| ------ | ----------------------------------------------------------- |
-| `⠋`    | Pending or running (the spinner animates once it starts)     |
-| `☒`    | Completed successfully                                       |
-| `✗`    | Failed (red); the reason follows as `(failed: …)`            |
-| `⊘`    | Abandoned (dim) — still pending when the run ended           |
+| Marker | Meaning                                                  |
+| ------ | -------------------------------------------------------- |
+| `⠋`    | Pending or running (the spinner animates once it starts) |
+| `☒`    | Completed successfully                                   |
+| `✗`    | Failed (red); the reason follows as `(failed: …)`        |
+| `⊘`    | Abandoned (dim) — still pending when the run ended       |
 
 A phase line (the outer `┗`) reports no result of its own; it aggregates the
 tasks below it. It shows `⊘` if any task was still pending, otherwise `✗` with

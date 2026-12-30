@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-WSL2 内では vibe は Linux として動作し、`native` [コピー戦略](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化)を自動的に選択します（設定不要）。しかし WSL2 のルートファイルシステムは常に **ext4** であり reflink に対応していないため、そこでのコピーは常にフルコピーになります。
+WSL2 内では vibe は Linux として動作し、`native` [コピー戦略](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化-)を自動的に選択します（設定不要）。しかし WSL2 のルートファイルシステムは常に **ext4** であり reflink に対応していないため、そこでのコピーは常にフルコピーになります。
 
 WSL2 で実 Copy-on-Write を得るには、別途 **btrfs** ボリュームをマウントし、プロジェクト（例: `node_modules`）をその上に置きます。プロジェクトが btrfs 上に乗れば、同じ戦略がデータをコピーせずにブロックを共有します。
 
@@ -62,4 +62,4 @@ cd /mnt/btrfs && cp --reflink=always -r myproject myproject-copy
 - [MS Learn – WSL2 で Linux ディスクをマウントする](https://learn.microsoft.com/ja-jp/windows/wsl/wsl2-mount-disk)
 - [microsoft/WSL#9339 – ext4 以外のルートファイルシステム](https://github.com/microsoft/WSL/issues/9339)
 - [btrfs docs – Reflink](https://btrfs.readthedocs.io/en/latest/Reflink.html)
-- vibe – [コピーパフォーマンスの最適化](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化)
+- vibe – [コピーパフォーマンスの最適化](/ja/configuration/vibe-toml/#コピーパフォーマンスの最適化-)

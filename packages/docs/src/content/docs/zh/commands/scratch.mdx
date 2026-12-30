@@ -15,18 +15,20 @@ vibe scratch [options]
 
 ## 选项
 
-除了 `--claude-code-worktree-hook` 之外，`vibe scratch` 接受与 [`vibe start`](/zh/commands/start/) 相同的选项。
+除了 `--force` 和 `--claude-code-worktree-hook` 之外，`vibe scratch` 接受与 [`vibe start`](/zh/commands/start/) 相同的选项。
 
-| 选项              | 说明                               |
-| ----------------- | ---------------------------------- |
-| `--reuse`         | 使用已有分支（很少有实际意义）     |
-| `--base <ref>`    | 新分支的基础分支/提交              |
-| `--track`         | 使用 `--base` 时设置 upstream 跟踪 |
-| `--no-hooks`      | 跳过 pre-start 和 post-start 钩子  |
-| `--no-copy`       | 跳过文件和目录的复制               |
-| `-n`, `--dry-run` | 预览操作而不实际执行               |
-| `-V`, `--verbose` | 显示详细输出                       |
-| `-q`, `--quiet`   | 抑制非必要的输出                   |
+| 选项               | 说明                               |
+| ------------------ | ---------------------------------- |
+| `--reuse`          | 使用已有分支（很少有实际意义）     |
+| `--base <ref>`     | 新分支的基础分支/提交              |
+| `--track`          | 使用 `--base` 时设置 upstream 跟踪 |
+| `--no-hooks`       | 跳过 pre-start 和 post-start 钩子  |
+| `--no-copy`        | 跳过文件和目录的复制               |
+| `--copy-untracked` | 同时复制未被忽略的未跟踪文件       |
+| `--copy-modified`  | 同时复制有未暂存更改的已跟踪文件   |
+| `-n`, `--dry-run`  | 预览操作而不实际执行               |
+| `-V`, `--verbose`  | 显示详细输出                       |
+| `-q`, `--quiet`    | 抑制非必要的输出                   |
 
 ## 示例
 
@@ -63,8 +65,8 @@ Promote with: vibe rename <new-name>
 
 名称生成之后，`vibe scratch` 会执行与 `vibe start` 完全相同的流程：
 
-1. 在源仓库中执行 **pre-start 钩子**
-2. **创建 worktree**
+1. **创建 worktree**
+2. 在源仓库中执行 **pre-start 钩子**
 3. **复制文件**
 4. 在新 worktree 中执行 **post-start 钩子**
 5. **切换目录**到新的 worktree

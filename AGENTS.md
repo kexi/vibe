@@ -78,8 +78,8 @@ WSL2 is also supported via Linux binaries.
   and test fixtures (`vibe-test-support`). The dead TypeScript implementation
   was removed in Phase 6.
 - **Distribution**: npm ships a thin launcher shim (`packages/npm/bin/vibe.cjs`)
-  whose `optionalDependencies` are the four per-platform binary packages
-  (`packages/vibe-{linux,darwin}-{x64,arm64}`); the shim execs the binary for the
+  whose `optionalDependencies` are the five per-platform binary packages
+  (`packages/vibe-{linux,darwin}-{x64,arm64}` and `packages/vibe-win32-x64`); the shim execs the binary for the
   host platform. Homebrew (`Formula/`) and a `.deb` are also published.
 - **Purpose**: Git worktree management (start, clean, trust, untrust, verify, config, upgrade)
 - **CoW Optimization**: Copy-on-Write support for APFS, Btrfs, XFS filesystems

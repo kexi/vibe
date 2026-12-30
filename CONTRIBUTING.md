@@ -207,10 +207,12 @@ See [AGENTS.md](./AGENTS.md) for detailed branching workflow.
 When the Release workflow is dispatched, GitHub Actions automatically:
 
 1. Builds binaries for each platform (plus `.deb` packages)
-2. Creates and publishes the GitHub Release with all assets attached
+2. Audits the shipped Rust dependencies with `cargo audit`. A known
+   vulnerability stops the run before anything is published
+3. Creates and publishes the GitHub Release with all assets attached
    (the tag is created at publish time)
-3. Updates the homebrew-tap formula
-4. Publishes the npm packages (`publish-npm.yml`, via `workflow_run`)
+4. Updates the homebrew-tap formula
+5. Publishes the npm packages (`publish-npm.yml`, via `workflow_run`)
 
 ### Required Secrets
 

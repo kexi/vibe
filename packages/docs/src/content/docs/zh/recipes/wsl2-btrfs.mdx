@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-在 WSL2 内部，vibe 以 Linux 身份运行，并会自动选择 `native` [复制策略](/zh/configuration/vibe-toml/#复制性能优化)——无需任何配置。但 WSL2 的根文件系统始终是 **ext4**，它并不支持 reflink，因此在其上的复制始终是完整复制。
+在 WSL2 内部，vibe 以 Linux 身份运行，并会自动选择 `native` [复制策略](/zh/configuration/vibe-toml/#复制性能优化-)——无需任何配置。但 WSL2 的根文件系统始终是 **ext4**，它并不支持 reflink，因此在其上的复制始终是完整复制。
 
 要在 WSL2 中获得真正的 Copy-on-Write，需要单独挂载一个 **btrfs** 卷，并把项目（例如 `node_modules`）放在上面。只要项目位于 btrfs 上，同一策略就会共享数据块，而不是复制数据。
 
@@ -62,4 +62,4 @@ cd /mnt/btrfs && cp --reflink=always -r myproject myproject-copy
 - [MS Learn – 在 WSL2 中挂载 Linux 磁盘](https://learn.microsoft.com/zh-cn/windows/wsl/wsl2-mount-disk)
 - [microsoft/WSL#9339 – 非 ext4 根文件系统](https://github.com/microsoft/WSL/issues/9339)
 - [btrfs docs – Reflink](https://btrfs.readthedocs.io/en/latest/Reflink.html)
-- vibe – [复制性能优化](/zh/configuration/vibe-toml/#复制性能优化)
+- vibe – [复制性能优化](/zh/configuration/vibe-toml/#复制性能优化-)

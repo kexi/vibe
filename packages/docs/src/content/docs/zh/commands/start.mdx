@@ -24,6 +24,8 @@ vibe start <branch> [options]
 | `--track`                     | 使用 --base 时设置 upstream 跟踪    |                           |
 | `--no-hooks`                  | 跳过 pre-start 和 post-start 钩子   | <Badge text="v0.5.0+" />  |
 | `--no-copy`                   | 跳过文件和目录的复制                | <Badge text="v0.5.0+" />  |
+| `--copy-untracked`            | 同时复制未被忽略的未跟踪文件        | <Badge text="v3.1.0+" />  |
+| `--copy-modified`             | 同时复制有未暂存更改的已跟踪文件    | <Badge text="v3.1.0+" />  |
 | `-n`, `--dry-run`             | 预览操作而不实际执行                | <Badge text="v0.8.0+" />  |
 | `-f`, `--force`               | 跳过确认提示                        | <Badge text="v2.0.0+" />  |
 | `-V`, `--verbose`             | 显示详细输出                        | <Badge text="v0.8.0+" />  |
@@ -32,7 +34,7 @@ vibe start <branch> [options]
 
 注意：`--base` 仅在创建新分支时生效。如果分支已存在，则会被忽略。默认情况下 `--base` 不会设置 upstream 跟踪，需要设置时请使用 `--track`。
 
-注意：`--claude-code-worktree-hook` 由 Claude Code 的 WorktreeCreate 钩子在内部使用。配置详情请参阅 [Claude Code 集成](/zh/configuration/hooks/#claude-code-integration)。
+注意：`--claude-code-worktree-hook` 由 Claude Code 的 WorktreeCreate 钩子在内部使用。配置详情请参阅 [Claude Code 集成](/zh/configuration/hooks/#claude-code-集成)。
 
 ## 示例
 
@@ -106,8 +108,8 @@ $ vibe start feat/new-feature
 
 执行 `vibe start` 时：
 
-1. **pre-start 钩子**在源仓库中执行（如已配置）
-2. **创建 worktree**：创建 Git worktree
+1. **创建 worktree**：创建 Git worktree
+2. **pre-start 钩子**在源仓库中执行（如已配置）
 3. **复制文件**：复制文件/目录（如已配置）
 4. **post-start 钩子**在新 worktree 中执行（如已配置）
 5. **切换目录**：终端切换到新的 worktree

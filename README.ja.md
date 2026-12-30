@@ -15,6 +15,7 @@ Git Worktreeを簡単かつ超高速に管理するCLIツール。
 | `vibe start <branch> [options]`    | 新規または既存ブランチでworktreeを作成（冪等）                           |
 | `vibe scratch [options]`           | `scratch/<timestamp>` 形式の自動命名 worktree を作成                     |
 | `vibe jump <branch> [options]`     | ブランチ名で既存のworktreeにジャンプ（部分一致・ファジーマッチ対応）     |
+| `vibe list [options]`              | worktreeをベースブランチ・経過時間・状態とともに一覧表示（`--json`対応） |
 | `vibe rename <new-name> [options]` | 現在の worktree のブランチとディレクトリをリネーム                       |
 | `vibe clean [options]`             | 現在のworktreeを削除してメインに戻る（未コミットの変更がある場合は確認） |
 | `vibe home`                        | Worktreeを削除せずにメインに戻る                                         |
@@ -23,7 +24,7 @@ Git Worktreeを簡単かつ超高速に管理するCLIツール。
 | `vibe verify`                      | 信頼ステータスとハッシュ履歴を検証                                       |
 | `vibe config`                      | 現在の設定を表示                                                         |
 | `vibe upgrade [options]`           | アップデートを確認しアップグレード方法を表示                             |
-| `vibe doctor`                      | 古い nushell / PowerShell ラッパーがないか環境をチェック                  |
+| `vibe doctor`                      | 古い nushell / PowerShell ラッパーがないか環境をチェック                 |
 
 ### 例
 
@@ -114,14 +115,16 @@ vibe start feat/new-feature --base origin/develop --track
 
 #### Startオプション
 
-| オプション        | 説明                                        |
-| ----------------- | ------------------------------------------- |
-| `--base <ref>`    | 新規ブランチのベースブランチ/コミットを指定 |
-| `--track`         | `--base`使用時にupstreamトラッキングを設定  |
-| `--no-hooks`      | pre-startおよびpost-startフックをスキップ   |
-| `--no-copy`       | ファイルとディレクトリのコピーをスキップ    |
-| `-n`, `--dry-run` | 変更を加えずに実行内容を表示                |
-| `-f`, `--force`   | 確認をスキップ（既存Worktreeへ移動、または競合Worktreeを上書き） |
+| オプション         | 説明                                                             |
+| ------------------ | ---------------------------------------------------------------- |
+| `--base <ref>`     | 新規ブランチのベースブランチ/コミットを指定                      |
+| `--track`          | `--base`使用時にupstreamトラッキングを設定                       |
+| `--no-hooks`       | pre-startおよびpost-startフックをスキップ                        |
+| `--no-copy`        | ファイルとディレクトリのコピーをスキップ                         |
+| `--copy-untracked` | 無視されていない未追跡ファイルもコピー                           |
+| `--copy-modified`  | ステージしていない変更がある追跡済みファイルもコピー             |
+| `-n`, `--dry-run`  | 変更を加えずに実行内容を表示                                     |
+| `-f`, `--force`    | 確認をスキップ（既存Worktreeへ移動、または競合Worktreeを上書き） |
 
 #### Cleanオプション
 
@@ -413,20 +416,19 @@ dirs = [
 
 Vibeはシステムに応じて最適なコピー戦略を自動選択します:
 
-| 戦略            | 使用条件                                    | プラットフォーム |
-| --------------- | ------------------------------------------- | ---------------- |
-| Clone (CoW)     | APFSでのネイティブclonefile()               | macOS            |
-| Native          | ディレクトリコピー（Btrfs/XFSではCoW）      | Linux            |
-| rsync           | cloneが利用できない場合のディレクトリコピー | macOS            |
-| Standard        | ファイルコピー、またはフォールバック        | 全て             |
+| 戦略        | 使用条件                               | プラットフォーム |
+| ----------- | -------------------------------------- | ---------------- |
+| Clone (CoW) | APFSでのネイティブclonefile()          | macOS            |
+| Native      | ディレクトリコピー（Btrfs/XFSではCoW） | Linux            |
+| Standard    | ファイルコピー、またはフォールバック   | 全て             |
 
 **仕組み:**
 
 - **ファイルコピー**: 単一ファイルの最高パフォーマンスのため、常にネイティブの`copyFile()`を使用
 - **ディレクトリコピー**: 利用可能な最速の方法を自動使用:
-  - APFSを使用したmacOS: ネイティブの`clonefile()`システムコール（バイナリに組み込み済み）を使用し、即座にCoWクローニング。利用できない場合は`cp -cR`にフォールバック
+  - APFSを使用したmacOS: ネイティブの`clonefile()`システムコール（バイナリに組み込み済み）を使用し、即座にCoWクローニング
   - Linux: 複数スレッドでコピーし、Btrfs/XFSではデータブロックを共有（CoW）
-  - CoWが利用できない場合はrsyncまたは標準コピーにフォールバック
+  - 上記の方法が失敗した場合（macOSでAPFS以外のボリュームを使う場合など）は、標準コピーにフォールバック
 
 **メリット:**
 
@@ -434,7 +436,17 @@ Vibeはシステムに応じて最適なコピー戦略を自動選択します:
 - 設定不要 - 最適な戦略が自動検出されます
 - 自動フォールバックによりコピーは常に動作します
 
-コピー戦略と実装の詳細については、[コピー戦略](docs/specifications/copy-strategies.ja.md)を参照してください。
+#### 事前クローン（prewarm）
+
+`prewarm = true`を設定すると、`vibe start`の完了後に`dirs`のクローンをバックグラウンドで作成しておきます。次の`vibe start`では、できあがったクローンを移動するだけで済みます（macOSとLinuxのみ）:
+
+```toml
+[copy]
+dirs = ["node_modules"]
+prewarm = true
+```
+
+利用条件、ディスク使用量、その他の`[copy]`オプションについては、[`.vibe.toml`のリファレンス](https://vibe.kexi.dev/ja/configuration/vibe-toml/#事前クローンprewarm)を参照してください。
 
 ### Worktreeパス設定
 
@@ -587,8 +599,8 @@ post_start_append = ["npm run dev"]
 
 | フック       | 実行タイミング                           | 利用可能な環境変数                       |
 | ------------ | ---------------------------------------- | ---------------------------------------- |
-| `pre_start`  | worktree作成前                           | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
-| `post_start` | worktree作成後                           | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `pre_start`  | worktree作成後、コピー前                 | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `post_start` | コピー後                                 | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `pre_clean`  | worktree削除前（現在のworktreeで実行）   | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `post_clean` | worktree削除後（メインリポジトリで実行） | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 
@@ -616,12 +628,12 @@ Vibeはフック実行中にタスクの状態を表示するリアルタイム�
 
 マーカーの意味：
 
-| マーカー | 意味                                              |
-| -------- | ------------------------------------------------- |
+| マーカー | 意味                                               |
+| -------- | -------------------------------------------------- |
 | `⠋`      | 待機中または実行中（開始するとスピナーが回ります） |
-| `☒`      | 正常に完了                                        |
-| `✗`      | 失敗（赤）。理由が `(failed: …)` として続きます   |
-| `⊘`      | 中断（淡色）。実行終了時点で未完了のまま          |
+| `☒`      | 正常に完了                                         |
+| `✗`      | 失敗（赤）。理由が `(failed: …)` として続きます    |
+| `⊘`      | 中断（淡色）。実行終了時点で未完了のまま           |
 
 フェーズ行（外側の `┗`）自体は結果を持たず、配下のタスクを集約して表示します。未完了のタスクが1つでもあれば `⊘`、そうでなく失敗したタスクがあれば `✗` と `(failed: N task(s) failed)`、いずれでもなければ `☒` になります。
 

@@ -85,6 +85,25 @@ dirs = [
 - 复制匹配到的文件时会保留目录结构
   :::
 
+### 未跟踪文件与已修改文件 <Badge text="v3.1.0+" />
+
+无需逐个列出文件，即可把进行中的工作带入新的 worktree：
+
+```toml
+[copy]
+untracked = true
+modified = true
+```
+
+| 字段        | 默认值  | 复制内容                                   |
+| ----------- | ------- | ------------------------------------------ |
+| `untracked` | `false` | 未被 git 忽略的未跟踪文件                  |
+| `modified`  | `false` | 有未暂存更改的已跟踪文件（以当前内容为准） |
+
+- `--copy-untracked` 和 `--copy-modified` 仅对单次 `vibe start` 或 `vibe scratch` 启用相应功能；`--no-copy` 会关闭所有复制
+- 已全部暂存的更改以及文件删除不会被带入
+- 符号链接会被跳过
+
 ### 共享目录（symlink） <Badge text="v3.1.0+" />
 
 除了把目录复制到每个工作树，也可以用符号链接指向源仓库中的目录来共享它：
@@ -182,7 +201,6 @@ vibe 会根据你的系统自动选择最佳的复制策略：
 | ---------------- | ---------------------------- | ------- |
 | Clone (CoW)      | APFS 上的目录复制            | macOS   |
 | Native           | 目录复制，Btrfs/XFS 上为 CoW | Linux   |
-| rsync            | 无法使用 clone 时的目录复制  | macOS   |
 | robocopy (`/MT`) | 目录复制                     | Windows |
 | Standard         | 文件复制，或作为兜底方案     | 全部    |
 

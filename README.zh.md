@@ -15,6 +15,7 @@
 | `vibe start <branch> [options]`    | 使用新分支或已有分支创建 worktree（幂等）                    |
 | `vibe scratch [options]`           | 创建自动命名为 `scratch/<timestamp>` 分支的 worktree         |
 | `vibe jump <branch> [options]`     | 按分支名跳转到已有 worktree（支持部分匹配与模糊匹配）        |
+| `vibe list [options]`              | 列出 worktree 及其基础分支、存在时间和状态（支持 `--json`）  |
 | `vibe rename <new-name> [options]` | 重命名当前 worktree 的分支和目录                             |
 | `vibe clean [options]`             | 删除当前 worktree 并返回主仓库（存在未提交更改时会提示确认） |
 | `vibe home`                        | 不删除当前 worktree，直接返回主 worktree                     |
@@ -114,14 +115,16 @@ vibe start feat/new-feature --base origin/develop --track
 
 #### Start 选项
 
-| 选项              | 说明                                                       |
-| ----------------- | ---------------------------------------------------------- |
-| `--base <ref>`    | 新分支的基准分支/提交                                      |
-| `--track`         | 使用 `--base` 时设置上游跟踪                               |
-| `--no-hooks`      | 跳过 pre-start 与 post-start 钩子                          |
-| `--no-copy`       | 跳过文件和目录的复制                                       |
-| `-n`, `--dry-run` | 只显示将要执行的操作，不做实际更改                         |
-| `-f`, `--force`   | 跳过提示：跳转到已有分支的 worktree，或覆盖冲突的 worktree |
+| 选项               | 说明                                                       |
+| ------------------ | ---------------------------------------------------------- |
+| `--base <ref>`     | 新分支的基准分支/提交                                      |
+| `--track`          | 使用 `--base` 时设置上游跟踪                               |
+| `--no-hooks`       | 跳过 pre-start 与 post-start 钩子                          |
+| `--no-copy`        | 跳过文件和目录的复制                                       |
+| `--copy-untracked` | 同时复制未被忽略的未跟踪文件                               |
+| `--copy-modified`  | 同时复制有未暂存更改的已跟踪文件                           |
+| `-n`, `--dry-run`  | 只显示将要执行的操作，不做实际更改                         |
+| `-f`, `--force`    | 跳过提示：跳转到已有分支的 worktree，或覆盖冲突的 worktree |
 
 #### Clean 选项
 
@@ -415,16 +418,15 @@ Vibe 会根据你的系统自动选择最佳的复制策略：
 | ----------- | ---------------------------- | ----- |
 | Clone (CoW) | APFS 上的原生 clonefile()    | macOS |
 | Native      | 目录复制，Btrfs/XFS 上为 CoW | Linux |
-| rsync       | 无法使用 clone 时的目录复制  | macOS |
 | Standard    | 文件复制，或作为兜底方案     | 全部  |
 
 **工作原理：**
 
 - **文件复制**：始终使用原生的 `copyFile()`，以获得最佳的单文件性能
 - **目录复制**：自动使用当前可用的最快方式：
-  - 在使用 APFS 的 macOS 上：使用原生 `clonefile()` 系统调用（已内置于二进制文件中）实现瞬时 CoW 克隆。如果不可用，则回退到 `cp -cR`
+  - 在使用 APFS 的 macOS 上：使用原生 `clonefile()` 系统调用（已内置于二进制文件中）实现瞬时 CoW 克隆
   - 在 Linux 上：使用多个线程复制，在 Btrfs/XFS 上共享数据块（CoW）
-  - 如果 CoW 不可用，则回退到 rsync 或标准复制
+  - 如果上述方式失败（例如 macOS 上使用非 APFS 卷），则回退到标准复制
 
 **优势：**
 
@@ -432,7 +434,17 @@ Vibe 会根据你的系统自动选择最佳的复制策略：
 - 无需配置 —— 最佳策略会被自动检测
 - 自动回退机制确保复制始终可用
 
-关于复制策略与实现的详细说明，请参见 [Copy Strategies](docs/specifications/copy-strategies.zh.md)。
+#### 预先克隆（prewarm）
+
+设置 `prewarm = true` 后，vibe 会在每次 `vibe start` 完成后于后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位（仅支持 macOS 和 Linux）：
+
+```toml
+[copy]
+dirs = ["node_modules"]
+prewarm = true
+```
+
+关于使用条件、磁盘占用以及其他 `[copy]` 选项，请参见 [`.vibe.toml` 参考文档](https://vibe.kexi.dev/zh/configuration/vibe-toml/#预先克隆prewarm)。
 
 ### Worktree 路径配置
 
@@ -585,8 +597,8 @@ post_start_append = ["npm run dev"]
 
 | 钩子         | 执行时机                              | 可用的环境变量                           |
 | ------------ | ------------------------------------- | ---------------------------------------- |
-| `pre_start`  | worktree 创建前                       | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
-| `post_start` | worktree 创建后                       | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `pre_start`  | worktree 创建后、复制之前             | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
+| `post_start` | 复制之后                              | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `pre_clean`  | worktree 删除前（在当前 worktree 中） | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 | `post_clean` | worktree 删除后（在主仓库中）         | `VIBE_WORKTREE_PATH`, `VIBE_ORIGIN_PATH` |
 

@@ -2,7 +2,7 @@
 
 # Clean Strategies
 
-> **Historical note:** The TypeScript implementation (`packages/core`, e.g. `fast-remove.ts`) described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the clean logic lives in `rust/crates/vibe-core` (with native trash support in `rust/crates/vibe-native`). This document is retained as design history.
+> **Historical note:** The TypeScript implementation (`packages/core`, e.g. `fast-remove.ts`) described here was removed in Phase 6 of the Rust port. vibe is now a single Rust binary and the clean logic lives in `rust/crates/vibe-copy` (with native trash support in `rust/crates/vibe-native`). This document is retained as design history.
 
 vibe uses a fast removal strategy called "Trash Strategy" for the `vibe clean` command to improve user experience through instant response times.
 
@@ -89,13 +89,13 @@ The `cleanup_stale_trash()` function scans for and removes any leftover `.vibe-t
 
 This cleanup runs automatically after each clean operation.
 
-**Implementation file:** `rust/crates/vibe-core/src/fast_remove.rs`
+**Implementation file:** `rust/crates/vibe-copy/src/fast_remove.rs`
 
 ### Standard Strategy
 
 Uses the standard `git worktree remove` command. This is used as a fallback when the Trash Strategy fails or is disabled.
 
-**Implementation file:** `rust/crates/vibe-core/src/commands/clean.rs`
+**Implementation file:** `rust/crates/vibe-commands/src/clean.rs`
 
 ## Configuration
 
@@ -136,17 +136,17 @@ post_clean = ["echo 'Cleanup complete'"]
 rust/crates/
 ├── vibe-native/
 │   └── src/lib.rs        # Cross-platform trash binding via the trash crate
-└── vibe-core/src/
-    ├── fast_remove.rs    # Trash Strategy implementation
-    │   ├── is_fast_remove_supported()
-    │   ├── trash_name()
-    │   ├── move_to_system_trash()        # Native trash + platform fallback
-    │   ├── move_to_macos_trash_via_osascript()
-    │   ├── spawn_background_delete()
-    │   ├── fast_remove_directory()
-    │   └── cleanup_stale_trash()
-    └── commands/
-        └── clean.rs      # Clean command implementation
+├── vibe-commands/
+│   └── src/clean.rs      # Clean command implementation
+└── vibe-copy/src/
+    └── fast_remove.rs    # Trash Strategy implementation
+        ├── is_fast_remove_supported()
+        ├── trash_name()
+        ├── move_to_system_trash()        # Native trash + platform fallback
+        ├── move_to_macos_trash_via_osascript()
+        ├── spawn_background_delete()
+        ├── fast_remove_directory()
+        └── cleanup_stale_trash()
 ```
 
 **Function Reference:**
@@ -166,7 +166,7 @@ rust/crates/
 The clean command automatically selects the appropriate strategy based on user settings:
 
 ```rust
-// From rust/crates/vibe-core/src/commands/clean.rs
+// From rust/crates/vibe-commands/src/clean.rs
 let should_fast = use_fast_remove && is_fast_remove_supported();
 
 if should_fast {

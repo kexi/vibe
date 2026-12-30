@@ -17,18 +17,20 @@ vibe start <branch> [options]
 
 ## Options
 
-| Option                        | Description                               |                           |
-| ----------------------------- | ----------------------------------------- | ------------------------- |
-| `--reuse`                     | Use an existing branch (don't create new) |                           |
-| `--base <ref>`                | Base branch/commit for new branch         |                           |
-| `--track`                     | Set upstream tracking when using --base   |                           |
-| `--no-hooks`                  | Skip pre-start and post-start hooks       | <Badge text="v0.5.0+" />  |
-| `--no-copy`                   | Skip file and directory copying           | <Badge text="v0.5.0+" />  |
-| `-n`, `--dry-run`             | Preview operations without executing      | <Badge text="v0.8.0+" />  |
-| `-f`, `--force`               | Skip confirmation prompts                 | <Badge text="v2.0.0+" />  |
-| `-V`, `--verbose`             | Show detailed output                      | <Badge text="v0.8.0+" />  |
-| `-q`, `--quiet`               | Suppress non-essential output             | <Badge text="v0.8.0+" />  |
-| `--claude-code-worktree-hook` | Claude Code WorktreeCreate hook mode      | <Badge text="v0.23.0+" /> |
+| Option                        | Description                                    |                           |
+| ----------------------------- | ---------------------------------------------- | ------------------------- |
+| `--reuse`                     | Use an existing branch (don't create new)      |                           |
+| `--base <ref>`                | Base branch/commit for new branch              |                           |
+| `--track`                     | Set upstream tracking when using --base        |                           |
+| `--no-hooks`                  | Skip pre-start and post-start hooks            | <Badge text="v0.5.0+" />  |
+| `--no-copy`                   | Skip file and directory copying                | <Badge text="v0.5.0+" />  |
+| `--copy-untracked`            | Also copy untracked files that are not ignored | <Badge text="v3.1.0+" />  |
+| `--copy-modified`             | Also copy tracked files with unstaged changes  | <Badge text="v3.1.0+" />  |
+| `-n`, `--dry-run`             | Preview operations without executing           | <Badge text="v0.8.0+" />  |
+| `-f`, `--force`               | Skip confirmation prompts                      | <Badge text="v2.0.0+" />  |
+| `-V`, `--verbose`             | Show detailed output                           | <Badge text="v0.8.0+" />  |
+| `-q`, `--quiet`               | Suppress non-essential output                  | <Badge text="v0.8.0+" />  |
+| `--claude-code-worktree-hook` | Claude Code WorktreeCreate hook mode           | <Badge text="v0.23.0+" /> |
 
 Note: `--base` only applies when creating a new branch. If the branch already exists, it is ignored. By default, `--base` does not set up upstream tracking. Use `--track` to set the upstream.
 
@@ -106,8 +108,8 @@ By default, worktrees are created as siblings to the main repository:
 
 When `vibe start` runs:
 
-1. **Pre-start hooks** run in origin repository (if configured)
-2. **Worktree creation**: Git worktree is created
+1. **Worktree creation**: Git worktree is created
+2. **Pre-start hooks** run in origin repository (if configured)
 3. **File copying**: Files/directories are copied (if configured)
 4. **Post-start hooks** run in new worktree (if configured)
 5. **Directory change**: Terminal switches to the new worktree

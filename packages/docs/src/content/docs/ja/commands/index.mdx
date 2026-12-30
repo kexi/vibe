@@ -14,12 +14,14 @@ vibeはGit Worktreeを管理するためのシンプルなコマンドセット�
 | `vibe start <branch> [--base <ref>]` | 新規または既存ブランチでWorktreeを作成             |
 | `vibe scratch`                       | scratch/ で始まる自動命名 Worktree を作成          |
 | `vibe jump <branch>`                 | ブランチ名で既存の Worktree にジャンプ             |
+| `vibe list`                          | Worktree をベース・経過時間・状態とともに一覧表示  |
 | `vibe rename <new-name>`             | 現在の Worktree のブランチとディレクトリをリネーム |
 | `vibe clean`                         | 現在のWorktreeを削除してメインに戻る               |
 | `vibe home`                          | Worktreeを削除せずにメインに戻る                   |
 | `vibe trust`                         | 設定ファイルを信頼登録                             |
 | `vibe untrust`                       | 設定ファイルの信頼を解除                           |
-| `vibe config`                        | 現在の設定を表示                                   |
+| `vibe verify`                        | 信頼ステータスとハッシュ履歴を検証                 |
+| `vibe config`                        | ユーザー設定（`settings.json`）を表示              |
 | `vibe upgrade`                       | アップデートを確認しアップグレード方法表示         |
 | `vibe doctor`                        | 古いシェルラッパーがないか環境をチェック           |
 | `vibe shell-setup`                   | シェルラッパー関数（および任意で補完）を出力       |
@@ -45,7 +47,7 @@ vibe home
 # 設定ファイルを信頼登録
 vibe trust
 
-# 現在の設定を表示
+# ユーザー設定を表示
 vibe config
 
 # アップデートを確認
@@ -71,11 +73,12 @@ vibe doctor
 - [start](/ja/commands/start/) - Worktreeの作成
 - [scratch](/ja/commands/scratch/) - 自動命名の scratch Worktree を作成
 - [jump](/ja/commands/jump/) - Worktree 間を移動
+- [list](/ja/commands/list/) - Worktree とその状態を一覧表示
 - [rename](/ja/commands/rename/) - 現在の Worktree をリネーム
 - [clean](/ja/commands/clean/) - Worktreeの削除
 - [home](/ja/commands/home/) - メインWorktreeへの移動
 - [trust](/ja/commands/trust/) - 設定の信頼管理
-- [config](/ja/commands/config/) - 設定の表示
+- [config](/ja/commands/config/) - ユーザー設定の表示
 - [upgrade](/ja/commands/upgrade/) - アップデートの確認
 - [doctor](/ja/commands/doctor/) - 古いシェルラッパーがないか環境をチェック
 - [shell-setup](/ja/commands/shell-setup/) - シェルラッパー関数と fish 補完を出力

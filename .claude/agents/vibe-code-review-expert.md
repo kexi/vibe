@@ -103,7 +103,7 @@ Changing these is a user-visible regression, not a refactor.
 ### 8. Platform-Specific (Suggestion)
 
 - [ ] **Capability probing, not filesystem sniffing**: `vibe-copy/src/copy/detector.rs` decides support by *actually cloning a temp file* (`cp -c` macOS, `cp --reflink=auto` Linux). Keep it empirical.
-- [ ] **Soft vs hard clone failures**: Linux `clone_directory` returns a *soft* `Unsupported` (FICLONE is files-only) so callers fall back; that must stay distinct from the hard `UnsupportedFileType`.
+- [ ] **Soft vs hard clone failures**: a native copy that merely failed (`CopyError::Failed`) is *soft*, so callers fall back; that must stay distinct from the hard `UnsupportedFileType`.
 - [ ] **macOS APFS sync timing**: writes are not immediately visible to a following read in tests — poll rather than sleep. _(Issue #233, #238)_
 - [ ] **Trash behaviour**: deletion goes through the cross-platform `trash` crate in `vibe-native`; don't hand-roll per-desktop trash logic. _(Issue #213)_
 - [ ] **`sed -i` portability**: macOS needs `sed -i ''`. Guard or document in any cross-platform script. _(PR #373)_

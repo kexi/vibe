@@ -2,7 +2,7 @@
 
 # Architecture Overview
 
-> **Historical note:** The TypeScript runtime abstraction (Deno/Node.js) and the `@kexi/vibe-native` N-API module described here were removed in Phase 6 of the Rust port. vibe is now a single Rust binary; the worktree logic lives in `rust/crates/vibe-core` and the native CoW implementation in `rust/crates/vibe-native` (statically linked). This document is retained as design history.
+> **Historical note:** The TypeScript runtime abstraction (Deno/Node.js) and the `@kexi/vibe-native` N-API module described here were removed in Phase 6 of the Rust port. vibe is now a single Rust binary; the worktree logic lives in `rust/crates/vibe-commands` and the native CoW implementation in `rust/crates/vibe-native` (statically linked). This document is retained as design history.
 
 This document describes the architecture of the Vibe CLI tool.
 

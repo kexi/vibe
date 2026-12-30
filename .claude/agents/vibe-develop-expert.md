@@ -45,7 +45,7 @@ picks behaviour at **runtime** via capability probes, not compile-time cfg — a
 - Temp dir (`vibe-copy/src/fast_remove.rs::temp_dir`): `/tmp` on unix; `%TEMP%` → `%TMP%` → `C:\Windows\Temp` on Windows
 - Trash label: `"Trash"` on unix, `"Recycle Bin"` on Windows; `move_to_trash` goes through the cross-platform `trash` crate
 - Hook execution (`vibe-hooks/src/hooks.rs::RealHookRunner`): `/bin/sh -c <cmd>` on unix, `cmd /c <cmd>` on Windows (`cfg!(windows)`)
-- Copy ladder: Windows `Robocopy → Standard`; macOS `clonefile → Clone (cp -c) → Rsync → Standard`; Linux `Clone (cp --reflink) → Rsync → Standard`
+- Copy ladder: Windows `Robocopy → Standard`; macOS `Clonefile → Standard`; Linux `Native (parallel reflink-or-copy) → Standard`; other unix `Clone (cp --reflink) → Rsync → Standard`
 
 ### Toolchain
 
@@ -197,7 +197,7 @@ non-empty, absolute, and contain no `..`). Schema version 3
 Code: `rust/crates/vibe-copy/src/copy/` (`types.rs`, `native.rs`, `detector.rs`,
 `strategies.rs`) plus `copy_runner.rs`; syscalls in `rust/crates/vibe-native/`.
 
-- `CopyStrategyKind { Clonefile, Clone, Rsync, Robocopy, Standard }`
+- `CopyStrategyKind { Clonefile, Native, Clone, Rsync, Robocopy, Standard }`
 - `CapabilityProbe` (`detector.rs`) decides **empirically** — it actually clones a temp
   file (`cp -c` macOS, `cp --reflink=auto` Linux), checks `rsync --version` /
   `where robocopy`. It never sniffs filesystem type names.
@@ -207,7 +207,7 @@ Code: `rust/crates/vibe-copy/src/copy/` (`types.rs`, `native.rs`, `detector.rs`,
 - **Security-critical fallback rule**: `CopyError::UnsupportedFileType`
   (symlink/device/socket/FIFO) is a **hard error and never falls back** — falling back
   would reintroduce CWE-59 link following. Only *soft* failures (tool missing, strategy
-  unavailable, Linux `clone_directory` `Unsupported`) fall back to `Standard`.
+  unavailable, a native copy that failed) fall back to `Standard`.
 - Concurrency: env `VIBE_COPY_CONCURRENCY` > config `copy.concurrency` > default `4`
   (`copy_runner.rs::resolve_copy_concurrency`).
 - Files copy **sequentially** (a per-file failure warns, does not abort); directories
@@ -413,10 +413,10 @@ rust/crates/
 ├── vibe-commands/src/      # start, scratch, jump, rename, clean, home, trust,
 │                           #   untrust, verify, config, doctor, shell_setup
 ├── vibe-upgrade/src/       # upgrade command, http.rs (ureq/rustls), upgrade_meta.rs
-├── vibe-git/src/           # git.rs, worktree_{ops,rename,validator}.rs
+├── vibe-git/src/           # git.rs, worktree_{id,ops,rename,validator}.rs
 ├── vibe-config/src/        # config.rs, config_loader.rs, settings{,_io}.rs,
 │                           #   repo_info.rs, worktree_path.rs, mru.rs
-├── vibe-copy/src/          # copy/, copy_runner.rs, git_copy.rs, glob.rs, fast_remove.rs
+├── vibe-copy/src/          # copy/, copy_runner.rs, git_copy.rs, glob.rs, prewarm/, fast_remove.rs
 ├── vibe-hooks/src/         # hooks.rs, stdin.rs
 ├── vibe-summary/src/       # summary lib.rs, cache.rs, runner.rs
 ├── vibe-shell/src/         # shell.rs, completion/{mod,spec,fish,zsh}.rs
@@ -433,7 +433,7 @@ rust/crates/
 │   ├── atomic.rs, hash.rs  # atomic_write, SHA-256
 │   ├── duration.rs, timestamp.rs, fuzzy.rs
 │   └── error.rs            # VibeError, Severity, exit codes
-├── vibe-native/src/        # darwin.rs / linux.rs / unsupported.rs + error.rs
+├── vibe-native/src/        # darwin.rs / linux.rs + linux/tree.rs / unsupported.rs, tree_walk.rs, error.rs
 └── vibe-test-support/      # Fixture + fs_fixture! macro
 ```
 
