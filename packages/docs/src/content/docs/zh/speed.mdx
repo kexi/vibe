@@ -90,7 +90,7 @@ vibe start feat/new-feature
 
 ## 删除 worktree
 
-使用 `vibe clean` 时，也无需等待成千上万个文件删除完毕。它会先把 worktree 移走，再在后台删除。详见[快速删除](/zh/configuration/settings/#快速删除clean-性能)。
+使用 `vibe clean` 时，也无需等待成千上万个文件删除完毕。它会把 worktree 移到系统回收站，需要时仍可恢复。如果无法使用回收站，则会把它移到临时目录，再在后台删除。详见 [clean](/zh/commands/clean/)。
 
 ## 相关内容
 
