@@ -1,15 +1,16 @@
 name: Publish to npm
 
-# Runs AFTER the Release workflow succeeds, not on the `release` event.
+# Runs AFTER the Release workflow has published a release, not on the `release`
+# event.
 #
 # Why workflow_run (security/correctness C-1): the Release workflow is
 # dispatched on main, builds the binaries, and creates + publishes the GitHub
 # Release itself with every asset attached. It does so with GITHUB_TOKEN, and
 # events raised by GITHUB_TOKEN never trigger other workflows — so an
 # `on: release` trigger here would simply never fire. Gating on
-# `workflow_run: completed` (success) is the only link that works, and it also
-# guarantees the release and its assets exist before we `gh release download`
-# them. The `workflows: ["Release"]` filter must match release.yml's top-level
+# `workflow_run: completed`, gated on the run's `release` job, is the only link
+# that works, and it also guarantees the release and its assets exist before we
+# `gh release download` them. The `workflows: ["Release"]` filter must match release.yml's top-level
 # `name:` ("Release").
 #
 # npm OIDC trusted publishing is registered against THIS file name
@@ -32,9 +33,9 @@ on:
 #
 # queue: max because the group's default is `queue: single` — at most ONE run
 # may sit pending, and a later arrival EVICTS it. This workflow triggers on
-# `workflow_run: completed`, which includes FAILED Release runs: those skip
-# every job (see resolve-release's conclusion == 'success' gate) but still enter
-# the group as runs, so a failed Release completing while a real publish is
+# `workflow_run: completed`, which includes FAILED Release runs: those that
+# published nothing skip every job (see the gate in resolve-release) but still
+# enter the group as runs, so a failed Release completing while a real publish is
 # running and another is pending would discard the pending one. That loses a
 # legitimate publish outright — a published GitHub Release with no npm version
 # behind it. `max` queues them (up to 100, FIFO) instead of dropping them.
@@ -61,7 +62,11 @@ jobs:
   # the tag) and head_sha is the exact commit the release was built from. The
   # tag is derived from that commit's package.json — the same source release.yml
   # used to name the release — and then verified against the release itself:
-  #   - the triggering Release run must have succeeded (job-level `if` below),
+  #   - the `release` job of the triggering Release run must have succeeded. A
+  #     run that failed only later, in the Homebrew job, still publishes: the
+  #     GitHub Release is public and immutable by then, and holding npm back
+  #     would only leave the two out of step, as happened with v4.3.0. A
+  #     run that failed before that published nothing and is skipped,
   #   - the Release run must have been dispatched on main,
   #   - the release must exist and be published — "Release succeeded but no
   #     release exists" is reachable only via dry_run (which deletes its
@@ -74,10 +79,11 @@ jobs:
   # of GITHUB_REF_NAME, and check out `head_sha` so they validate the released
   # commit even if main has moved on since.
   resolve-release:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     permissions:
       contents: read # gh release view only
+      actions: read # read the job results of the triggering run
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
@@ -100,7 +106,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
+          set -euo pipefail
+
+          # filter=all: after "Re-run failed jobs" the successful `release` job
+          # belongs to an earlier attempt. Assignment form, so a failed request
+          # fails the step instead of reading as "not released".
+          if [ "$RUN_CONCLUSION" != "success" ]; then
+            RELEASE_JOBS=$(gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?filter=all&per_page=100" \
+              --jq '.jobs[] | select(.name == "release") | .conclusion')
+            if ! grep -qx success <<<"$RELEASE_JOBS"; then
+              echo "::notice::the Release run failed before it published a release; skipping npm publish."
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::the Release run failed after its release job had succeeded (probably the Homebrew job); publishing to npm anyway."
+          fi
+
           if [ "$HEAD_BRANCH" != "main" ]; then
             echo "::error::the Release run was not dispatched on main (got: $HEAD_BRANCH)"
             exit 1
@@ -117,7 +142,7 @@ jobs:
           # "Release run succeeded but no release exists for the tag" is
           # reachable only through dry_run (it deletes its draft; every other
           # success path leaves a published release, and create failures never
-          # pass the conclusion == success gate). Skip instead of failing so
+          # pass the gate above). Skip instead of failing so
           # rehearsals do not produce red runs indistinguishable from a real
           # publish breakage.
           if ! INFO=$(gh release view "$TAG" \
