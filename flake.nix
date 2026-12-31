@@ -26,19 +26,19 @@
       platforms = {
         x86_64-linux = {
           artifact = "vibe-linux-x64";
-          hash = "sha256-0xAzi7EAZrR1XQ9ffIOzX4v2PemL5HHQtrQwp8NGAiE=";
+          hash = "sha256-Y8DF1TIhoaSG8xdzSLFqf3yalqGHnRTFSFuZQAMK1Tg=";
         };
         aarch64-linux = {
           artifact = "vibe-linux-arm64";
-          hash = "sha256-IEgMVrEcfJ10+8UknF7xgJCAQ/+lqynFYJgfL+WpOc0=";
+          hash = "sha256-6fKJvOlt9OFzDmxcrCoMi+zQ2P6gzp9NCZdhVNPaikk=";
         };
         x86_64-darwin = {
           artifact = "vibe-darwin-x64";
-          hash = "sha256-u84rRNV0RwAnAH8Pm7cVacJ4Cz3nUyn/TOHcc6qyOlA=";
+          hash = "sha256-27wvjyFd15K7zbaeSOlFjpaRTKgMPG0VraS6L4SyrLA=";
         };
         aarch64-darwin = {
           artifact = "vibe-darwin-arm64";
-          hash = "sha256-C0g5BOBaa+1rVvF5lMPAo3iD22PEQ85HVzL6fTBbn+Q=";
+          hash = "sha256-utpkekKSUpXUyY7wurDeisux3KNdEcieTzyBqEw/DZo=";
         };
       };
 
