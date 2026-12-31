@@ -335,7 +335,7 @@ Examples of changes to include:
 
 Stage `.bmp.yml` (the SSoT), everything `bmp` rewrote (the npm manifests,
 `rust/Cargo.toml`, and `pnpm-lock.yaml`), the `rust/Cargo.lock` refreshed by
-Cargo, and both changelog files. Review `git status` first, then stage the
+Cargo, and the three changelog files. Review `git status` first, then stage the
 release-related files:
 
 ```bash
@@ -348,7 +348,9 @@ git add .bmp.yml \
   rust/Cargo.toml \
   rust/Cargo.lock \
   pnpm-lock.yaml \
-  packages/docs/src/content/docs/changelog.mdx packages/docs/src/content/docs/ja/changelog.mdx
+  packages/docs/src/content/docs/changelog.mdx \
+  packages/docs/src/content/docs/ja/changelog.mdx \
+  packages/docs/src/content/docs/zh/changelog.mdx
 ```
 
 **First bmp adoption only:** if this release created `deno.lock` for the first
@@ -575,15 +577,15 @@ tag already exists without a release. Re-running a failed run is safe: an
 already-published release short-circuits, and npm publish (publish-npm.yml)
 re-fires with its own idempotency guards.
 
-To heal a post-publish mirror failure (e.g. update-homebrew), **re-run the
-original run** — either "Re-run failed jobs" or "Re-run all jobs" works. Once
+To heal a failure after the release is published (e.g. in `homebrew-formula`),
+**re-run the original run** — either "Re-run failed jobs" or "Re-run all jobs" works. Once
 the release is published, `prepare` reports `should_release=false`, which now
 resumes instead of skipping: the `release` job's re-check exits before touching
 the release, its verify step re-asserts the full published asset set, and
-`update-homebrew` downloads the published binaries and converges the tap
-(idempotent — it commits only when the formula content actually differs).
+`homebrew-formula` downloads the published binaries and renders the formulas
+again.
 
-Re-run promptly, though: `update-homebrew` skips with a `::warning::` once the
+Re-run promptly, though: `homebrew-formula` skips with a `::warning::` once the
 release is no longer the latest stable, so re-running an old run after a newer
 release shipped will not roll `Formula/vibe.rb` back — but it also will not
 repair that old release's tap entry. Fix the tap by hand in that case.
@@ -599,8 +601,8 @@ refuses any version older than the newest existing stable release
 (`::error::refusing to release X: Y is already released`), and the `release`
 job re-asserts that immediately before `gh release edit --draft=false --latest`
 moves the pointer. Without it, re-running an old unpublished run would publish
-that old version as latest, and `update-homebrew`'s `isLatest` check — which
-reads GitHub's pointer _after_ that edit — would happily mirror it. Nothing is
+that old version as latest, and `homebrew-formula`'s `isLatest` check — which
+reads GitHub's pointer _after_ that edit — would happily render it for the tap. Nothing is
 built or tagged when this fires; dispatch a fresh release for the current
 version instead.
 
@@ -610,13 +612,36 @@ re-fired `workflow_run` for an old release therefore leaves `npm install
 @kexi/vibe` resolving the newest version, while the older bytes stay
 installable by exact version.
 
-### 7.4 Generate Twitter Post Text
+### 7.4 Update the Homebrew tap (from a local checkout, no token)
+
+`release.yml` renders the formulas and attaches them to the run as the
+`homebrew-formula` artifact. It does not push them: no token for the tap is
+stored in this repository. Push them from a local checkout, with your own git
+login (`ghq get kexi/homebrew-tap` creates the checkout if it is missing):
+
+```bash
+TAP=$(ghq list -p --exact kexi/homebrew-tap)
+git -C "$TAP" switch main && git -C "$TAP" pull --ff-only
+gh run download "$RUN_ID" -R kexi/vibe -n homebrew-formula -D /tmp/homebrew-formula-X.Y.Z
+cp /tmp/homebrew-formula-X.Y.Z/*.rb "$TAP/Formula/"
+git -C "$TAP" diff   # vibe.rb: only the version, the URLs and the hashes change
+git -C "$TAP" add Formula/vibe.rb Formula/vibe@X.Y.Z.rb
+git -C "$TAP" commit -m "Update vibe to X.Y.Z"
+git -C "$TAP" push origin main
+```
+
+This has to run on a machine that has the tap and a git login that may push to
+it. From a cloud session, use the maintainer's machine; do not ask for a token.
+Do not run `brew upgrade` there to verify: compare `git ls-remote origin main`
+with the pushed commit instead.
+
+### 7.5 Generate Twitter Post Text
 
 Generate Twitter post text for the release announcement, write it to a `.txt`
-file in the scratchpad (7.4.4), and include Twitter mentions to thank
+file in the scratchpad (7.5.4), and include Twitter mentions to thank
 contributors.
 
-#### 7.4.1 Get Contributor Information
+#### 7.5.1 Get Contributor Information
 
 Get contributors since the last release:
 
@@ -632,7 +657,7 @@ gh api "repos/kexi/vibe/compare/${PREV_TAG}...HEAD" \
   --jq "[.commits[].author.login] | unique | map(select(. != \"${REPO_OWNER}\" and (endswith(\"[bot]\") | not))) | .[]"
 ```
 
-#### 7.4.2 Extract Twitter User IDs
+#### 7.5.2 Extract Twitter User IDs
 
 Get each contributor's Twitter account in the following priority order:
 
@@ -660,7 +685,7 @@ Example: `GitHub: 7tsuno → Twitter: @7_tsuno` → Use `@7_tsuno` for GitHub us
 | 0 contributors                                            | Continue without mentions                                                         |
 | No Twitter username from the API or `~/.claude/CLAUDE.md` | Use template without mentions                                                     |
 
-#### 7.4.3 Generate Twitter Post Template
+#### 7.5.3 Generate Twitter Post Template
 
 **Mention handling rules:**
 
@@ -709,7 +734,7 @@ Do not include mentions in the main tweet. Post the following as a reply:
 Your contributions make vibe better! 🎉
 ```
 
-#### 7.4.4 Write the post to a file and verify its length
+#### 7.5.4 Write the post to a file and verify its length
 
 Write the finished post to a **`.txt` file in the scratchpad directory**, named
 `vibe-vX.Y.Z-tweet.txt` — do not deliver it only as chat text. The user copies
@@ -756,7 +781,7 @@ a hashtag footer. A breaking change is one of the highlight lines, prefixed
 `Breaking:`, and it outranks feature lines when space is short: it is the one
 thing a reader must act on.
 
-### 7.5 Refresh flake.nix binary hashes (post-release PR)
+### 7.6 Refresh flake.nix binary hashes (post-release PR)
 
 The four `platforms.*.hash` fixed-output hashes in `flake.nix` live OUTSIDE
 `flake.lock` and must be bumped by hand after every release (the version itself
@@ -778,7 +803,7 @@ Commit and open a PR to `main`. Like any other change, that is where you
 stop — see `.claude/rules/git-workflow.md`; report the URL and let the user
 merge or ask for auto-merge.
 
-### 7.6 Cleanup
+### 7.7 Cleanup
 
 Delete the release branch:
 
@@ -821,8 +846,8 @@ never a trigger, it is the _output_ of the Release workflow.
   `scripts/verify-release-assets.ts` asserts they are present, non-empty, and
   fully uploaded — a missing license document fails the run instead of
   shipping a bare-binary release
-- `publish-npm.yml` (fires automatically via `workflow_run` after `release.yml`
-  succeeds): npm publish (the launcher shim + the per-platform binary packages)
+- `publish-npm.yml` (fires automatically via `workflow_run` once `release.yml`
+  has published the release, even if its `homebrew-formula` job then failed): npm publish (the launcher shim + the per-platform binary packages)
 
 JSR publishing was removed with the dead TypeScript distribution in Phase 6.
 

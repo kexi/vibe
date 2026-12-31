@@ -9,8 +9,8 @@ name: Release
 # an already-published release, which Immutable Releases forbids.
 #
 # Re-running a run whose release already published resumes idempotently: the
-# `release` and `update-homebrew` jobs still run, re-verify the published asset
-# set and converge the tap, instead of being skipped green (#598). Use "Re-run
+# `release` and `homebrew-formula` jobs still run, re-verify the published asset
+# set and render the tap formulas, instead of being skipped green (#598). Use "Re-run
 # failed jobs" — `prepare` refuses a fresh dispatch whose commit differs from
 # the one the published release targets, so a resume can never mix a newer tree
 # with the released binaries.
@@ -369,7 +369,7 @@ jobs:
 
   # Security audit for the shipped Rust dependency tree. It gates `release`, not
   # publish-npm.yml: by the time that workflow runs the GitHub Release is public
-  # and immutable and the Homebrew tap is updated, so a failing audit there would
+  # and immutable, so a failing audit there would
   # leave npm behind with no way to fix the released commit. Here a failure
   # publishes nothing.
   security-audit:
@@ -575,7 +575,7 @@ jobs:
       # that undrafting did not change what the release carries. Cheap, and it
       # is the state downstream consumers (Homebrew, publish-npm) actually see.
       # On a resume run (#598) it is the only substantive verification, since
-      # the step above exits early — which is why update-homebrew gates on the
+      # the step above exits early — which is why homebrew-formula gates on the
       # `verified` output rather than on this job merely succeeding.
       - name: Verify published release carries the full asset set
         id: verify
@@ -591,7 +591,13 @@ jobs:
             | bun run scripts/verify-release-assets.ts --channel stable --version "$VERSION"
           echo "verified=true" >> "$GITHUB_OUTPUT"
 
-  update-homebrew:
+  # Render the Homebrew formulas and compare them with the tap. This job does NOT
+  # push: the maintainer publishes them from a local checkout of
+  # kexi/homebrew-tap (see CONTRIBUTING.md "Homebrew Formula Update"). Why not
+  # push from here: that takes a stored token with write access to another
+  # repository, and when it stopped working v4.3.0 reached GitHub but not the tap
+  # or npm.
+  homebrew-formula:
     needs: [prepare, release]
     # dry_run publishes nothing, so there is no release to mirror to the tap.
     # The explicit needs.release check replaces the implicit gate that
@@ -613,7 +619,7 @@ jobs:
       # (#598) also made this job reachable on a re-run of an OLD run: prepare's
       # commit-binding check compares the release to ITS OWN run's commit, which
       # still matches, so a 3.1.0 run re-run after 3.2.0 shipped would rewrite
-      # the unversioned Formula/vibe.rb back to 3.1.0 and push it. Why isLatest
+      # the unversioned Formula/vibe.rb back to 3.1.0. Why isLatest
       # and not a version comparison: `gh release edit --draft=false --latest`
       # is what publishing sets, so GitHub's own answer to "which stable is
       # current" is the same fact the tap is supposed to mirror. Skipping (not
@@ -640,7 +646,7 @@ jobs:
           LATEST=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 \
             --json tagName,isLatest --jq '[.[] | select(.isLatest)][0].tagName // ""')
           if [ "$LATEST" != "$TAG" ]; then
-            echo "::warning::$TAG is no longer the latest stable release (${LATEST:-none} is); leaving the Homebrew tap untouched."
+            echo "::warning::$TAG is no longer the latest stable release (${LATEST:-none} is); not rendering Homebrew formulas."
             echo "proceed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -691,16 +697,12 @@ jobs:
         with:
           path: vibe-source
 
-      - name: Update Homebrew formula
+      - name: Render Homebrew formulas
         if: steps.latest.outputs.proceed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          # The tap carries one formula; `vibe` is both its name (used in the
-          # commit message below) and its template filename.
-          FORMULA_NAME="vibe"
           FORMULA_TEMPLATE="vibe.rb"
 
           # Validate version format
@@ -721,7 +723,8 @@ jobs:
             fi
           done
 
-          gh repo clone kexi/homebrew-tap homebrew-tap
+          # The tap is public, so reading it needs no token.
+          git clone --quiet https://github.com/kexi/homebrew-tap.git homebrew-tap
 
           # Copy template from source repository
           cp "vibe-source/Formula/${FORMULA_TEMPLATE}" "homebrew-tap/Formula/${FORMULA_TEMPLATE}"
@@ -747,8 +750,6 @@ jobs:
           # this repo's checkout — the same tree the formula was copied from).
           bash ../vibe-source/scripts/assert-formula-license.sh "Formula/${FORMULA_TEMPLATE}"
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "Formula/${FORMULA_TEMPLATE}"
 
           # Versioned formula (vibe@X.Y.Z.rb) so older stable versions stay
@@ -780,14 +781,20 @@ jobs:
 
           git add "Formula/${VERSIONED_FORMULA}"
 
-          # Skip the commit when the formula is already up to date: on a re-run
-          # of a succeeded release the regenerated formula is byte-identical
-          # (builds are reproducible), and a bare `git commit` would exit 1 and
-          # fail the whole run, closing publish-npm's workflow_run success gate.
+          # Not an error: the tap is always behind on the first run of a release.
+          # A re-run after the push reports it as up to date.
           if git diff --cached --quiet; then
-            echo "Formula already up to date for $VERSION; nothing to commit."
-            exit 0
+            echo "::notice::The Homebrew tap is up to date for $VERSION."
+          else
+            echo "::warning::The Homebrew tap does not have $VERSION yet. Push the homebrew-formula artifact of this run to kexi/homebrew-tap (CONTRIBUTING.md, Homebrew Formula Update)."
           fi
 
-          git commit -m "Update ${FORMULA_NAME} to $VERSION"
-          git push --quiet https://x-access-token:${GH_TOKEN}@github.com/kexi/homebrew-tap.git HEAD:main
+      - name: Upload rendered formulas
+        if: steps.latest.outputs.proceed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-formula
+          path: |
+            homebrew-tap/Formula/vibe.rb
+            homebrew-tap/Formula/vibe@${{ needs.prepare.outputs.version }}.rb
+          if-no-files-found: error

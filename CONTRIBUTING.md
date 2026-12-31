@@ -152,14 +152,14 @@ See [AGENTS.md](./AGENTS.md) for detailed branching workflow.
    ```
 
    The workflow reads the version from `package.json` on main. npm publishing
-   (`publish-npm.yml`) follows automatically once the Release workflow
-   succeeds; a re-run of either workflow is safe (idempotency guards skip
-   what is already published). To heal a post-publish mirror failure (e.g.
-   update-homebrew), re-run the **original** run — either "Re-run failed jobs"
+   (`publish-npm.yml`) follows automatically once the Release workflow has
+   published the release; a re-run of either workflow is safe (idempotency guards skip
+   what is already published). To heal a failure after the release is
+   published (e.g. in homebrew-formula), re-run the **original** run — either "Re-run failed jobs"
    or "Re-run all jobs" now resumes against the published release instead of
    skipping the pipeline green. Do not dispatch a fresh run to recover: the
    workflow refuses one whose commit differs from the one the release targets.
-   Re-run promptly, as update-homebrew skips with a warning once a newer
+   Re-run promptly, as homebrew-formula skips with a warning once a newer
    release has superseded this one.
 
    A run that never published cannot be resurrected later: `prepare` refuses
@@ -211,32 +211,29 @@ When the Release workflow is dispatched, GitHub Actions automatically:
    vulnerability stops the run before anything is published
 3. Creates and publishes the GitHub Release with all assets attached
    (the tag is created at publish time)
-4. Updates the homebrew-tap formula
+4. Renders the Homebrew formulas (pushing them to the tap is a manual step, see
+   [Homebrew Formula Update](#homebrew-formula-update))
 5. Publishes the npm packages (`publish-npm.yml`, via `workflow_run`)
 
-### Required Secrets
+### Homebrew Formula Update
 
-The release workflow requires the `HOMEBREW_TAP_TOKEN` secret.
-
-#### Creating a Fine-grained Personal Access Token
-
-1. Go to https://github.com/settings/personal-access-tokens/new
-
-2. Configure the following:
-   - **Token name:** `homebrew-tap-updater`
-   - **Expiration:** 90 days (or your preference)
-   - **Repository access:** `Only select repositories` → `kexi/homebrew-tap`
-   - **Permissions:**
-     - **Contents:** Read and write
-
-3. Click `Generate token` and copy the token
-
-#### Setting the Secret
+The Release workflow renders the formulas and attaches them to the run as the
+`homebrew-formula` artifact. It does not push them: no token for the tap is
+stored in this repository. Push them from a local checkout, with your own git
+login (`ghq get kexi/homebrew-tap` creates the checkout if it is missing):
 
 ```bash
-gh secret set HOMEBREW_TAP_TOKEN
-# Paste the token when prompted
+TAP=$(ghq list -p --exact kexi/homebrew-tap)
+git -C "$TAP" switch main && git -C "$TAP" pull --ff-only
+gh run download <release-run-id> -R kexi/vibe -n homebrew-formula -D /tmp/homebrew-formula-X.X.X
+cp /tmp/homebrew-formula-X.X.X/*.rb "$TAP/Formula/"
+git -C "$TAP" diff   # vibe.rb: only the version, the URLs and the hashes change
+git -C "$TAP" add Formula/vibe.rb Formula/vibe@X.X.X.rb
+git -C "$TAP" commit -m "Update vibe to X.X.X"
+git -C "$TAP" push origin main
 ```
+
+npm does not wait for this step.
 
 ### Creating a Release
 
