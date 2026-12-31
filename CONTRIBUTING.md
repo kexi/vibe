@@ -226,9 +226,12 @@ login (`ghq get kexi/homebrew-tap` creates the checkout if it is missing):
 TAP=$(ghq list -p --exact kexi/homebrew-tap)
 git -C "$TAP" switch main && git -C "$TAP" pull --ff-only
 gh run download <release-run-id> -R kexi/vibe -n homebrew-formula -D /tmp/homebrew-formula-X.X.X
-cp /tmp/homebrew-formula-X.X.X/*.rb "$TAP/Formula/"
+cp "/tmp/homebrew-formula-X.X.X/vibe@X.X.X.rb" "$TAP/Formula/"
+# vibe.rb is what `brew install vibe` uses: replace it only with the latest release
+[ "$(gh release view -R kexi/vibe --json tagName --jq .tagName)" = "vX.X.X" ] &&
+  cp "/tmp/homebrew-formula-X.X.X/vibe.rb" "$TAP/Formula/"
 git -C "$TAP" diff   # vibe.rb: only the version, the URLs and the hashes change
-git -C "$TAP" add Formula/vibe.rb Formula/vibe@X.X.X.rb
+git -C "$TAP" add Formula
 git -C "$TAP" commit -m "Update vibe to X.X.X"
 git -C "$TAP" push origin main
 ```
