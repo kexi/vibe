@@ -448,7 +448,7 @@ With `prewarm` turned on, vibe clones the `dirs` in the background after each `v
 }
 ```
 
-To decide differently for one repository, set `prewarm` under `[copy]` in its `.vibe.local.toml`. For requirements and disk usage, see the [`settings.json` reference](https://vibe.kexi.dev/configuration/settings/#prewarm); for all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/).
+To decide differently for one repository, set `prewarm` under `[copy]` in its `.vibe.local.toml`. For requirements and disk usage, see the [`settings.json` reference](https://vibe.kexi.dev/configuration/settings/#prewarm-); for all other `[copy]` options, see the [`.vibe.toml` reference](https://vibe.kexi.dev/configuration/vibe-toml/).
 
 ### Worktree Path Configuration
 

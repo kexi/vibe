@@ -180,9 +180,9 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 環境変数は設定ファイルの値より優先されます。
 
-### 事前クローン（prewarm）
+### 事前クローン（prewarm） <Badge text="v4.3.0+" />
 
-`dirs`のディレクトリを前もってクローンしておき、次の`vibe start`では移動するだけで済ませることができます。ディスク容量と引き換えに速くする個人の好みの設定なので、`.vibe.toml`には書けません。自分の[`settings.json`](/ja/configuration/settings/#事前クローンprewarm)で有効にするか、リポジトリごとに`.vibe.local.toml`で設定してください。
+`dirs`のディレクトリを前もってクローンしておき、次の`vibe start`では移動するだけで済ませることができます。ディスク容量と引き換えに速くする個人の好みの設定なので、`.vibe.toml`には書けません。自分の[`settings.json`](/ja/configuration/settings/#事前クローンprewarm-)で有効にするか、リポジトリごとに`.vibe.local.toml`で設定してください。
 
 ## コピーパフォーマンスの最適化 <Badge text="v0.4.0+" />
 
@@ -228,7 +228,7 @@ configs = ["libs/foo", "vendor/bar"]
 - `--no-copy`はサブモジュールのcopyルールをスキップします
 - サブモジュール更新、trust、path検証、setupのいずれかに失敗すると`vibe start`は中断され、作成済みWorktreeは調査用に残ります
 
-## サマリー設定 <Badge text="v3.2.0+" />
+## サマリー設定 <Badge text="v4.0.0+" />
 
 [`vibe list`](/ja/commands/list/)にSUMMARY列を追加し、自分で用意したコマンドでその内容を埋めます。
 

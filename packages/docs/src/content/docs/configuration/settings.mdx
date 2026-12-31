@@ -5,6 +5,8 @@ sidebar:
   order: 4
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 The `settings.json` file contains user-specific settings that are stored locally and not shared with your team. This file is located at `~/.config/vibe/settings.json`.
 
 ## Location
@@ -62,7 +64,7 @@ Override the default worktree path with a custom script:
 This setting can also be configured per-repository in `.vibe.toml`. The user setting in `settings.json` takes precedence.
 :::
 
-### Prewarm
+### Prewarm <Badge text="v4.3.0+" />
 
 Even a Copy-on-Write clone has to create every file, so a `node_modules` with
 tens of thousands of files still takes a few hundred milliseconds. With

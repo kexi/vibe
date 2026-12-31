@@ -447,7 +447,7 @@ Vibe 会根据你的系统自动选择最佳的复制策略：
 }
 ```
 
-如果想对某个仓库采用不同的设置，请在该仓库 `.vibe.local.toml` 的 `[copy]` 中设置 `prewarm`。使用条件和磁盘占用请参见 [`settings.json` 参考文档](https://vibe.kexi.dev/zh/configuration/settings/#预先克隆prewarm)，其他 `[copy]` 选项请参见 [`.vibe.toml` 参考文档](https://vibe.kexi.dev/zh/configuration/vibe-toml/)。
+如果想对某个仓库采用不同的设置，请在该仓库 `.vibe.local.toml` 的 `[copy]` 中设置 `prewarm`。使用条件和磁盘占用请参见 [`settings.json` 参考文档](https://vibe.kexi.dev/zh/configuration/settings/#预先克隆prewarm-)，其他 `[copy]` 选项请参见 [`.vibe.toml` 参考文档](https://vibe.kexi.dev/zh/configuration/vibe-toml/)。
 
 ### Worktree 路径配置
 

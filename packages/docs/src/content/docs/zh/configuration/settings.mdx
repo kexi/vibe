@@ -5,6 +5,8 @@ sidebar:
   order: 4
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 `settings.json` 文件包含保存在本地、不与团队共享的用户级设置。该文件位于 `~/.config/vibe/settings.json`。
 
 ## 位置
@@ -62,7 +64,7 @@ sidebar:
 该设置也可以在 `.vibe.toml` 中按仓库单独配置。`settings.json` 中的用户设置优先级更高。
 :::
 
-### 预先克隆（prewarm）
+### 预先克隆（prewarm） <Badge text="v4.3.0+" />
 
 即使是 Copy-on-Write 克隆，也必须逐个创建文件，因此包含数万个文件的 `node_modules` 仍需要几百毫秒。启用 `prewarm` 后，vibe 会提前准备好下一次要用的克隆，创建新 worktree 时只需将其重命名到目标位置：
 

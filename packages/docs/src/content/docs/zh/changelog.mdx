@@ -5,6 +5,30 @@ description: vibe 的版本历史与发行说明
 
 vibe 的所有重要变更都记录在这里。
 
+## v4.3.0
+
+**发布日期：** 2026年12月31日
+
+### 新增
+
+- 启用新增的 `prewarm` 设置后，macOS 和 Linux 上后续的 `vibe start` 会更快。每次 `vibe start` 结束后，vibe 会在后台克隆 `dirs` 中的目录，下一次只需把准备好的克隆移动到位。在 M2 Max Mac 上，`node_modules` 含 21,000 个文件时，整个 `vibe start` 从 326 毫秒降至 103 毫秒；对于 React Native 的 64,137 个文件，则从 1,882 毫秒降至 1,268 毫秒。刚启用后或目录发生变化后的第一次执行不会变快。由于准备好的克隆会占用磁盘空间，该选项默认关闭：在 APFS、Btrfs 和 XFS 上占用很少，在其他文件系统上则相当于一份完整副本。这是个人设置：在 `settings.json` 中写入 `"copy": { "prewarm": true }` 可对你的所有仓库启用，写在 `.vibe.local.toml` 中则只对该仓库启用。它不能写在共享的 `.vibe.toml` 中。详情请参见[预先克隆（prewarm）](/zh/configuration/settings/#预先克隆prewarm-)。
+- `vibe list --json` 新增 `id` 字段。重命名或移动 worktree 时该值保持不变，因此工具可以保存它，之后再找到同一个 worktree。删除后重新创建的 worktree 会得到新的 `id`。现有字段保持不变。详情请参见[JSON 输出](/zh/commands/list/#json-输出)。
+
+### 变更
+
+- 在 Linux 上复制目录时，现在使用多个线程，而不再运行 `cp`。在 4 核环境下，`node_modules` 含 21,000 个文件（476MB）时，整个 `vibe start` 在 ext4 上从 562 毫秒降至 291 毫秒，在 XFS 上从 585 毫秒降至 442 毫秒。仅看复制步骤，则分别从 436 毫秒降至 167 毫秒、从 466 毫秒降至 325 毫秒。Btrfs 只使用一个线程，几乎没有变化。macOS 和 Windows 不受影响。
+- `vibe start` 不再搜索会被整体复制的目录内部。`node_modules` 含 21,000 个文件时，每次可节省约 30 毫秒。
+- 将 `serde_json` 更新至包含上游安全修复的版本。vibe 并未使用受影响的功能。
+
+### 修复
+
+- 在 Linux 上，如果 `[copy] dirs` 中的目录在 worktree 中已经存在（例如其中包含由 git 跟踪的文件），现在会与已有内容合并：只添加缺少的文件，并保留已有的文件。此前 `dirs = [".vscode"]` 的副本可能会被放到 `.vscode/.vscode`。macOS 和 Windows 仍与以前一样，会覆盖同名文件。
+- 修复了 `[copy]` 的 `files` 同时匹配到 `dirs` 目录内的文件时，该目录复制变慢的问题。例如：`dirs = ["node_modules"]` 与 `files = ["**/package.json"]`。
+- `[copy]` 的模式不再匹配仓库自身 `.git` 内的文件。此前 `files = ["**/config"]` 也会匹配 `.git/config`。
+- `vibe rename` 现在会在进行任何更改之前拒绝无效的分支名以及 `@{-1}` 之类的简写。分支名和路径中的控制字符不再输出到终端，失败后显示的恢复命令也会正确地为路径加上引号。
+
+---
+
 ## v4.2.1
 
 **发布日期：** 2026年10月26日

@@ -172,9 +172,9 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 环境变量的优先级高于配置文件中的设置。
 
-### 预先克隆（prewarm）
+### 预先克隆（prewarm） <Badge text="v4.3.0+" />
 
-vibe 可以提前克隆 `dirs` 中的目录，下一次 `vibe start` 只需把它们移动到位。这是用磁盘空间换取速度的个人偏好，因此不能写在 `.vibe.toml` 中。请在自己的 [`settings.json`](/zh/configuration/settings/#预先克隆prewarm) 中启用，或在 `.vibe.local.toml` 中针对单个仓库设置。
+vibe 可以提前克隆 `dirs` 中的目录，下一次 `vibe start` 只需把它们移动到位。这是用磁盘空间换取速度的个人偏好，因此不能写在 `.vibe.toml` 中。请在自己的 [`settings.json`](/zh/configuration/settings/#预先克隆prewarm-) 中启用，或在 `.vibe.local.toml` 中针对单个仓库设置。
 
 ## 复制性能优化 <Badge text="v0.4.0+" />
 
@@ -220,7 +220,7 @@ configs = ["libs/foo", "vendor/bar"]
 - `--no-copy` 会跳过子模块的 copy 规则
 - 子模块更新、trust、路径校验或 setup 失败都会中断 `vibe start`，已创建的 worktree 会保留下来以便排查
 
-## 摘要配置 <Badge text="v3.2.0+" />
+## 摘要配置 <Badge text="v4.0.0+" />
 
 为 [`vibe list`](/zh/commands/list/) 添加一个 SUMMARY 列，其内容由你提供的命令生成：
 

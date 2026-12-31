@@ -191,9 +191,9 @@ VIBE_COPY_CONCURRENCY=16 vibe start feat/my-feature
 
 The environment variable takes precedence over the config file setting.
 
-### Prewarm
+### Prewarm <Badge text="v4.3.0+" />
 
-vibe can clone the directories in `dirs` ahead of time, so that the next `vibe start` only has to move them into place. That is a personal choice, because it trades disk space for speed, so it cannot be set in `.vibe.toml`. Turn it on in your [`settings.json`](/configuration/settings/#prewarm), or for one repository in `.vibe.local.toml`.
+vibe can clone the directories in `dirs` ahead of time, so that the next `vibe start` only has to move them into place. That is a personal choice, because it trades disk space for speed, so it cannot be set in `.vibe.toml`. Turn it on in your [`settings.json`](/configuration/settings/#prewarm-), or for one repository in `.vibe.local.toml`.
 
 ## Copy Performance Optimization <Badge text="v0.4.0+" />
 
@@ -239,7 +239,7 @@ configs = ["libs/foo", "vendor/bar"]
 - `--no-copy` skips submodule copy rules
 - Submodule update, trust, path validation, or setup failures abort `vibe start` and leave the created worktree available for inspection
 
-## Summary Configuration <Badge text="v3.2.0+" />
+## Summary Configuration <Badge text="v4.0.0+" />
 
 Add a SUMMARY column to [`vibe list`](/commands/list/), filled in by a command you provide:
 

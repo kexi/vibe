@@ -5,6 +5,30 @@ description: Version history and release notes for vibe
 
 All notable changes to vibe are documented here.
 
+## v4.3.0
+
+**Released:** 2026-12-31
+
+### Added
+
+- A `prewarm` setting makes later `vibe start` runs faster on macOS and Linux. After each start, vibe clones the directories listed in `dirs` in the background, so the next start only has to move the finished clone into place. On an M2 Max Mac with 21,000 files in `node_modules`, the whole `vibe start` goes from 326ms to 103ms; with the 64,137 files of React Native it goes from 1,882ms to 1,268ms. The first start after enabling it, or after the directory has changed, is not faster. It is off by default because the prepared clone takes disk space: little on APFS, Btrfs and XFS, a full second copy elsewhere. It is a personal setting: turn it on for all your repositories with `"copy": { "prewarm": true }` in `settings.json`, or for one repository in `.vibe.local.toml`. It cannot be set in the shared `.vibe.toml`. See [Prewarm](/configuration/settings/#prewarm-).
+- `vibe list --json` gains an `id` field that stays the same when a worktree is renamed or moved, so a tool can store it and find the same worktree later. A worktree that is removed and created again gets a new `id`. Existing fields are unchanged. See [JSON output](/commands/list/#json-output).
+
+### Changed
+
+- Directory copies on Linux now use several threads instead of running `cp`. With 21,000 files (476MB) in `node_modules` on 4 cores, the whole `vibe start` takes 291ms instead of 562ms on ext4, and 442ms instead of 585ms on XFS. The copy step alone goes from 436ms to 167ms, and from 466ms to 325ms. Btrfs, which uses a single thread, barely changes. macOS and Windows are not affected.
+- `vibe start` no longer searches inside directories that it copies as a whole. With 21,000 files in `node_modules`, this saves about 30ms per start.
+- Update `serde_json` to a version with upstream security fixes. vibe does not use the affected features.
+
+### Fixed
+
+- On Linux, a `[copy] dirs` directory that already exists in the worktree, for example because git tracks files in it, is now merged: only missing files are added, and files that already exist are kept. Previously `dirs = [".vscode"]` could leave the copy at `.vscode/.vscode`. macOS and Windows still overwrite files of the same name, as before.
+- A `[copy] files` pattern that also matches files inside a `dirs` directory no longer slows down copying that directory. Example: `dirs = ["node_modules"]` with `files = ["**/package.json"]`.
+- `[copy]` patterns no longer match files inside the repository's own `.git`. Previously `files = ["**/config"]` also matched `.git/config`.
+- `vibe rename` now rejects invalid branch names, and shorthands such as `@{-1}`, before it changes anything. Control characters in branch names and paths are no longer sent to the terminal, and the recovery commands it prints after a failure quote paths correctly.
+
+---
+
 ## v4.2.1
 
 **Released:** 2026-10-26

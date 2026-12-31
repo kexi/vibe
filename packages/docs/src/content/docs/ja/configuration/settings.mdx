@@ -5,6 +5,8 @@ sidebar:
   order: 4
 ---
 
+import { Badge } from "@astrojs/starlight/components";
+
 `settings.json`ファイルには、ローカルに保存されチームと共有されないユーザー固有の設定が含まれます。このファイルは`~/.config/vibe/settings.json`に配置されます。
 
 ## 場所
@@ -62,7 +64,7 @@ sidebar:
 この設定は`.vibe.toml`でリポジトリごとに設定することもできます。`settings.json`のユーザー設定が優先されます。
 :::
 
-### 事前クローン（prewarm）
+### 事前クローン（prewarm） <Badge text="v4.3.0+" />
 
 Copy-on-Writeのクローンでもファイルは1つずつ作成されるため、数万ファイルの`node_modules`では数百ミリ秒かかります。`prewarm`を有効にすると、vibeは次に使うクローンをあらかじめ作成しておき、新しいworktreeへはリネームするだけで配置します：
 
