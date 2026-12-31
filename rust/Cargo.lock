@@ -1040,7 +1040,7 @@ dependencies = [
 
 [[package]]
 name = "vibe"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1060,7 +1060,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-commands"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1078,7 +1078,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-config"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-copy"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "globset",
  "libc",
@@ -1104,7 +1104,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-core"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "indicatif",
  "libc",
@@ -1117,7 +1117,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-git"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "tempfile",
  "vibe-core",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "vibe-hooks"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "serde_json",
  "vibe-core",
@@ -1145,11 +1145,11 @@ dependencies = [
 
 [[package]]
 name = "vibe-shell"
-version = "4.2.1"
+version = "4.3.0"
 
 [[package]]
 name = "vibe-summary"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1159,14 +1159,14 @@ dependencies = [
 
 [[package]]
 name = "vibe-test-support"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "vibe-upgrade"
-version = "4.2.1"
+version = "4.3.0"
 dependencies = [
  "rustls",
  "serde",
