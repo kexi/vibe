@@ -486,12 +486,29 @@ jobs:
           SHIM: ${{ steps.pack.outputs.shim }}
           PLAT: ${{ steps.pack.outputs.platform }}
           VERSION: ${{ steps.ver.outputs.version }}
+          HOST_TARGET: ${{ matrix.platform }}-${{ matrix.arch }}
         run: |
           set -euo pipefail
           proj="$RUNNER_TEMP/install-ok"
           mkdir -p "$proj"
           cd "$proj"
           npm init -y >/dev/null
+          # On a version-bump commit no platform package of that version is on
+          # the registry yet. npm skips an optional dependency it cannot resolve,
+          # but newer pnpm (seen with 12.30.1) fails the install. So point the
+          # host package at its tarball and drop the others ("-").
+          if [ "$PM" = "pnpm" ]; then
+            {
+              echo "overrides:"
+              for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64; do
+                if [ "$target" = "$HOST_TARGET" ]; then
+                  echo "  '@kexi/vibe-$target': 'file:${PLAT//\\//}'"
+                else
+                  echo "  '@kexi/vibe-$target': '-'"
+                fi
+              done
+            } > pnpm-workspace.yaml
+          fi
           case "$PM" in
             npm)  npm install "$SHIM" "$PLAT" ;;
             pnpm) pnpm add "$SHIM" "$PLAT" ;;
@@ -535,6 +552,16 @@ jobs:
           # --no-optional / --ignore-optional so the optionalDependency platform
           # packages are NOT pulled (they would fail to resolve from the registry
           # anyway, but be explicit about reproducing the "missing binary" state).
+          # Newer pnpm resolves optional dependencies even with --no-optional, so
+          # drop them there explicitly (see the previous step).
+          if [ "$PM" = "pnpm" ]; then
+            {
+              echo "overrides:"
+              for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64; do
+                echo "  '@kexi/vibe-$target': '-'"
+              done
+            } > pnpm-workspace.yaml
+          fi
           case "$PM" in
             npm)  npm install --no-optional "$SHIM" ;;
             pnpm) pnpm add --no-optional "$SHIM" ;;
