@@ -51,6 +51,28 @@ vibe 会自动为你复制这些目录。在支持 **Copy-on-Write（CoW，写�
 
 实际耗时取决于文件数量。Copy-on-Write 虽然不复制数据，但仍需逐个创建文件，因此文件越多，耗时越长。Git 检出受管理文件的时间以及钩子的运行时间不会改变。
 
+## 使用 `prewarm` 进一步提速
+
+即使使用 Copy-on-Write，创建数万个文件也需要时间。启用 [`prewarm`](/zh/configuration/settings/#预先克隆prewarm-)（v4.3.0 及以上）后，vibe 会在每次 `vibe start` 结束后，在后台准备好下一次要用的副本，下次只需把它移动到位。整个命令的耗时如下：
+
+<TimeChart
+  label="整个 vibe start 命令的耗时"
+  rows={[
+    { name: "21,000 个文件，关闭 prewarm", seconds: 0.326 },
+    { name: "21,000 个文件，启用 prewarm", seconds: 0.103, highlight: true },
+    { name: "React Native，64,137 个文件，关闭 prewarm", seconds: 1.882 },
+    {
+      name: "React Native，64,137 个文件，启用 prewarm",
+      seconds: 1.268,
+      highlight: true,
+    },
+  ]}
+/>
+
+在使用 APFS 的 M2 Max Mac 上测量，取 10 次的中位数。剩余时间大多不是花在复制上：完全不复制时，两者分别需要 0.092 秒和 1.161 秒。
+
+`prewarm` 默认关闭，可在 macOS 和 Linux 上使用。启用后的第一次，以及 `node_modules` 发生变化后的第一次，不会变快。
+
 ## 支持的文件系统
 
 | 文件系统   | 平台    | 目录的复制方式                         |
@@ -83,7 +105,7 @@ vibe start feat/new-feature
 
 ## 删除 worktree
 
-使用 `vibe clean` 时，也无需等待成千上万个文件删除完毕。它会把 worktree 移到系统回收站，需要时仍可恢复。如果无法使用回收站，则会把它移到临时目录，再在后台删除。详见 [clean](/zh/commands/clean/)。
+使用 `vibe clean` 时，也无需等待成千上万个文件删除完毕。默认情况下，它会把 worktree 移到系统回收站，需要时仍可恢复。如果无法使用回收站，则会把它移到临时目录，再在后台永久删除。详见 [clean](/zh/commands/clean/)。
 
 ## 相关内容
 

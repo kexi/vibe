@@ -51,6 +51,28 @@ Measured on an M2 Max Mac with APFS, average of 3 runs. The times are from [the 
 
 Your times depend on the number of files. Copy-on-Write skips the data, but every file still has to be created, so more files take longer. The time Git needs to check out the tracked files, and the time your hooks take, stay the same.
 
+## Faster still with `prewarm`
+
+Even with Copy-on-Write, creating tens of thousands of files takes time. With [`prewarm`](/configuration/settings/#prewarm-) (v4.3.0+), vibe makes the next copy in the background after each `vibe start`, and the next start only has to move it into place. The time for the whole command:
+
+<TimeChart
+  label="Time for the whole vibe start command"
+  rows={[
+    { name: "21,000 files, prewarm off", seconds: 0.326 },
+    { name: "21,000 files, prewarm on", seconds: 0.103, highlight: true },
+    { name: "React Native, 64,137 files, prewarm off", seconds: 1.882 },
+    {
+      name: "React Native, 64,137 files, prewarm on",
+      seconds: 1.268,
+      highlight: true,
+    },
+  ]}
+/>
+
+Measured on an M2 Max Mac with APFS, median of 10 runs. Most of the remaining time is not spent on copying: without any copying, the two take 0.092 s and 1.161 s.
+
+`prewarm` is off by default and works on macOS and Linux. The first start after you turn it on, or after `node_modules` has changed, is not faster.
+
 ## Where it works
 
 | Filesystem    | Platform | How directories are copied                 |
@@ -83,7 +105,7 @@ vibe start feat/new-feature
 
 ## Removing worktrees
 
-`vibe clean` does not make you wait for thousands of files to be deleted either. It moves the worktree to the system trash, where you can still recover it. If there is no trash, it moves the worktree to a temporary directory and deletes it in the background. See [clean](/commands/clean/).
+`vibe clean` does not make you wait for thousands of files to be deleted either. By default, it moves the worktree to the system trash, where you can still recover it. If the trash cannot be used, it moves the worktree to a temporary directory and deletes it for good in the background. See [clean](/commands/clean/).
 
 ## Related
 

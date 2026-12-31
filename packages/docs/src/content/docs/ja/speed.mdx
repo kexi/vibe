@@ -51,6 +51,28 @@ M2 MaxのMac（APFS）で3回測った平均です。数値は、入れ子のデ
 
 かかる時間はファイル数によって変わります。Copy-on-Writeでもファイルは1つずつ作るため、数が多いほど時間がかかります。Gitが管理対象のファイルを展開する時間と、フックの実行時間は変わりません。
 
+## `prewarm`でさらに速く
+
+Copy-on-Writeでも、数万個のファイルを作るには時間がかかります。[`prewarm`](/ja/configuration/settings/#事前クローンprewarm-)（v4.3.0以降）を有効にすると、`vibe start`が終わるたびに、次に使うコピーをバックグラウンドで作っておきます。次の`vibe start`では、それを移動するだけで済みます。コマンド全体の時間は次のとおりです。
+
+<TimeChart
+  label="vibe startコマンド全体の時間"
+  rows={[
+    { name: "21,000ファイル、prewarmオフ", seconds: 0.326 },
+    { name: "21,000ファイル、prewarmオン", seconds: 0.103, highlight: true },
+    { name: "React Native、64,137ファイル、prewarmオフ", seconds: 1.882 },
+    {
+      name: "React Native、64,137ファイル、prewarmオン",
+      seconds: 1.268,
+      highlight: true,
+    },
+  ]}
+/>
+
+M2 MaxのMac（APFS）で10回測った中央値です。残りの時間の大半はコピー以外の処理で、コピーをまったくしない場合でもそれぞれ0.092秒と1.161秒かかります。
+
+`prewarm`は標準ではオフで、macOSとLinuxで使えます。有効にした直後と、`node_modules`が変わった直後の1回は速くなりません。
+
 ## 対応しているファイルシステム
 
 | ファイルシステム | プラットフォーム | ディレクトリのコピー方法                  |
@@ -83,7 +105,7 @@ vibe start feat/new-feature
 
 ## worktreeの削除
 
-`vibe clean`も、大量のファイルの削除が終わるのを待つ必要はありません。worktreeをシステムのゴミ箱へ移動するので、必要なら元に戻せます。ゴミ箱を使えない環境では、一時ディレクトリへ移動してバックグラウンドで削除します。詳しくは[clean](/ja/commands/clean/)をご覧ください。
+`vibe clean`も、大量のファイルの削除が終わるのを待つ必要はありません。標準ではworktreeをシステムのゴミ箱へ移動するので、必要なら元に戻せます。ゴミ箱を使えない場合は、一時ディレクトリへ移動してバックグラウンドで完全に削除します。詳しくは[clean](/ja/commands/clean/)をご覧ください。
 
 ## 関連項目
 
